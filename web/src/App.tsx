@@ -3,6 +3,7 @@ import { ApiError, api, setPasscode, storageGet, storageSet, type AppConfigRespo
 import { Discover } from "./components/Discover";
 import { EatOut } from "./components/dining/EatOut";
 import { Groceries } from "./components/Groceries";
+import { AddRecipe, findUrl } from "./components/AddRecipe";
 import { Week } from "./components/Week";
 import { groceries } from "./groceries";
 import { IconCalendar, IconCart, IconExternal, IconFork, IconLock, IconSparkle } from "./icons";
@@ -32,6 +33,14 @@ export function App() {
   const [bookOpen, setBookOpen] = useState(false);
   const [days, setDays] = useState<PlanDay[] | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
+  // A recipe page shared to the app from Android's share sheet (see share_target in the manifest).
+  const [sharedUrl, setSharedUrl] = useState<string | undefined>(() => {
+    const q = new URLSearchParams(location.search);
+    return q.has("share") ? findUrl(q.get("url")) ?? findUrl(q.get("text")) : undefined;
+  });
+  useEffect(() => {
+    if (new URLSearchParams(location.search).has("share")) history.replaceState(null, "", "/");
+  }, []);
   const today = todayIso();
   const [aiOn, setAiOn] = useState(() => storageGet("dishdeck.ai") !== "off");
   const toggleAi = () => {
@@ -216,6 +225,18 @@ export function App() {
           </button>
         )}
       </nav>}
+
+      {!guest && (
+        <AddRecipe
+          open={!!sharedUrl}
+          sharedUrl={sharedUrl}
+          onClose={() => setSharedUrl(undefined)}
+          onSaved={(res, title) => {
+            setSharedUrl(undefined);
+            notify(res.alreadyInBook ? `${title} was already in your recipes` : `Saved ${title} to your recipes`, res.recipeUrl);
+          }}
+        />
+      )}
 
       {toast && (
         <div class={`toast ${toast.error ? "error" : ""}`} role="status">

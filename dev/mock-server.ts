@@ -152,6 +152,19 @@ app.post<{ Body: { data: string } }>("/api/recipes/create/html-or-json", async (
   recipes.push(r);
   return reply.code(201).send(JSON.stringify(r.slug));
 });
+// Mealie's scraper: any link with "recipe" in it has a recipe (for "Add a recipe" from a link).
+app.post<{ Body: { url: string } }>("/api/recipes/test-scrape-url", async (req, reply) => {
+  if (!/recipe/i.test(req.body.url)) return reply.code(400).send({ detail: "No recipe found" });
+  return {
+    name: "Grandma's Beef Pho",
+    description: "Slow-simmered broth, rice noodles and plenty of herbs.",
+    image: null,
+    recipeYield: "6 servings",
+    totalTime: "PT4H",
+    recipeIngredient: ["4 lb beef bones", "1 lb thinly sliced beef", "2 onions", "1 piece ginger", "3 star anise", "1 lb rice noodles", "1 bunch Thai basil", "3 tbsp fish sauce"].map((note) => ({ note })),
+    recipeInstructions: ["Char the onions and ginger.", "Simmer the bones with the spices for 3 hours.", "Season with fish sauce.", "Pour over noodles and sliced beef."].map((text) => ({ text })),
+  };
+});
 app.post<{ Params: { slug: string } }>("/api/recipes/:slug/image", async (req) => {
   const r = recipes.find((x) => x.slug === req.params.slug);
   if (r) r.image = "img";
