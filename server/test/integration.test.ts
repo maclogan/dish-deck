@@ -66,6 +66,18 @@ function fakeMealie() {
       recipes.push(r);
       return json(r.slug, 201);
     }
+    if (path === "/api/recipes/test-scrape-url") {
+      if (!String(body.url).includes("example.com/")) return json({ detail: "no recipe" }, 400);
+      const name = String(body.url).includes("tacos") ? "Beef Tacos" : "Grandma's Pho";
+      return json({
+        name,
+        image: "https://example.com/pho.jpg",
+        recipeYield: "4 servings",
+        totalTime: "PT3H",
+        recipeIngredient: [{ note: "2 lb beef bones" }, { note: "1 onion" }],
+        recipeInstructions: [{ text: "Simmer the bones." }, { text: "Serve with noodles." }],
+      });
+    }
     const slugMatch = /^\/api\/recipes\/([^/]+)(\/image)?$/.exec(path);
     if (slugMatch) {
       if (slugMatch[2]) return json({ image: "x" });
@@ -745,5 +757,52 @@ describe("groceries", () => {
     expect((await app.inject({ method: "GET", url: "/api/groceries" })).statusCode).toBe(401);
     const ok = await app.inject({ method: "GET", url: "/api/groceries", headers: { "x-app-passcode": "secret" } });
     expect(ok.json()).toMatchObject({ items: [], aisles: expect.arrayContaining(["Produce"]) });
+  });
+});
+
+describe("adding a known recipe", () => {
+  it("previews a link, then saves it without the 'new to try' tag", async () => {
+    const { service, calls, recipes } = setup();
+    const preview = await service.previewUrl("https://example.com/pho?utm_source=x");
+    expect(preview.existing).toBeUndefined();
+    expect(preview.card).toMatchObject({ title: "Grandma's Pho", servings: 4, totalMinutes: 180, ingredients: ["2 lb beef bones", "1 onion"] });
+    expect(preview.card.sourceUrl).toBe("https://example.com/pho?utm_source=x");
+
+    const saved = await service.addKnown({ card: preview.card, suits: ["lunch", "dinner"] });
+    expect(saved.alreadyInBook).toBe(false);
+    expect(recipes.some((r) => r.name === "Grandma's Pho")).toBe(true);
+    const schema = JSON.parse(calls.find((c) => c.path === "/api/recipes/create/html-or-json")!.body.data);
+    expect(schema.keywords).not.toMatch(/new to try/);
+    expect(schema.recipeCategory).toEqual(["Lunch", "Dinner"]);
+  });
+
+  it("says when the recipe is already saved", async () => {
+    const { service } = setup();
+    const preview = await service.previewUrl("https://example.com/tacos");
+    expect(preview.existing?.name).toBe("Beef Tacos");
+  });
+
+  it("saves a recipe typed in by hand", async () => {
+    const { service, calls } = setup();
+    const res = await service.addKnown({
+      manual: { title: " Mom's Chili ", ingredients: ["2 lb ground beef", "", " 1 onion "], instructions: ["Brown the beef.", "Simmer."], servings: 6, totalMinutes: 90 },
+    });
+    expect(res.alreadyInBook).toBe(false);
+    const schema = JSON.parse(calls.find((c) => c.path === "/api/recipes/create/html-or-json")!.body.data);
+    expect(schema).toMatchObject({ name: "Mom's Chili", recipeIngredient: ["2 lb ground beef", "1 onion"], recipeYield: "6 servings", totalTime: "PT1H30M" });
+    expect(schema.keywords).not.toMatch(/new to try/);
+  });
+
+  it("explains bad links and missing pieces", async () => {
+    const { service } = setup();
+    const app = buildApp(config, { service, store: new Store(":memory:"), dining: null });
+    const notUrl = await app.inject({ method: "POST", url: "/api/recipes/preview", payload: { url: "pho recipe" } });
+    expect(notUrl.statusCode).toBe(422);
+    expect(notUrl.json().error).toMatch(/web address/);
+    const noRecipe = await app.inject({ method: "POST", url: "/api/recipes/preview", payload: { url: "https://nothing.test/page" } });
+    expect(noRecipe.statusCode).toBe(422);
+    expect(noRecipe.json().error).toMatch(/type it in/);
+    const empty = await app.inject({ method: "POST", url: "/api/recipes/add", payload: { manual: { title: "Toast", ingredients: [""], instructions: ["Toast it."] } } });
+    expect(empty.statusCode).toBe(400);
   });
 });

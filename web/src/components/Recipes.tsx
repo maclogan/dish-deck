@@ -11,8 +11,10 @@ import {
   type MealFilter,
   type MealType,
   type PlanDay,
+  type SaveResponse,
 } from "../api";
-import { IconClock, IconRefresh, IconSearch, IconSliders } from "../icons";
+import { IconClock, IconPlus, IconRefresh, IconSearch, IconSliders } from "../icons";
+import { AddRecipe } from "./AddRecipe";
 import { OnHandBadge, RecipeImage } from "./CardFace";
 import { MultiPills } from "./ChipRow";
 import type { Action } from "./Deck";
@@ -93,6 +95,24 @@ export function Recipes(props: {
   const [detail, setDetail] = useState<Card | null>(null);
   const [planCard, setPlanCard] = useState<Card | null>(null);
   const [saving, setSaving] = useState(false);
+  const [adding, setAdding] = useState(false);
+
+  /** Show a saved recipe's card (after adding one, or "Open it" for a duplicate). */
+  const openSaved = async (slug: string) => {
+    let list = recipes;
+    if (!list?.some((r) => r.mealie?.slug === slug)) {
+      list = (await api.recipes()).recipes;
+      setRecipes(list);
+    }
+    const r = list.find((x) => x.mealie?.slug === slug);
+    if (r) setDetail(r);
+  };
+
+  const added = (res: SaveResponse, title: string) => {
+    setAdding(false);
+    props.notify(res.alreadyInBook ? `${title} was already in your recipes` : `Saved ${title} to your recipes`, res.recipeUrl);
+    void openSaved(res.slug).catch(() => load());
+  };
 
   const load = async () => {
     setLoading(true);
@@ -198,6 +218,9 @@ export function Recipes(props: {
             {filterCount > 0 && <span class="count">{filterCount}</span>}
           </button>
         </label>
+        <button type="button" class="btn primary add-recipe-btn" onClick={() => setAdding(true)}>
+          <IconPlus size={18} /> Add a recipe
+        </button>
       </div>
 
       {showFilters && (
@@ -303,6 +326,15 @@ export function Recipes(props: {
       )}
 
       <DetailSheet card={detail} onClose={() => setDetail(null)} onAction={onAction} hideSkip />
+      <AddRecipe
+        open={adding}
+        onClose={() => setAdding(false)}
+        onSaved={added}
+        onOpenExisting={(slug) => {
+          setAdding(false);
+          void openSaved(slug);
+        }}
+      />
       <PlanSheet card={planCard} days={props.days} today={props.today} busy={saving} onPick={pickSlot} onClose={() => setPlanCard(null)} />
     </div>
   );

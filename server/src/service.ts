@@ -29,7 +29,7 @@ import {
 import { classifyRecipe, planWeek, slotKey, type ExistingSlot } from "./planner.js";
 import { nextRegions, type AiCard, type AiRecipes, type DishIdea } from "./sources/ai.js";
 import { allSites, sitesFor } from "./sources/sites.js";
-import { nameFromUrl, searchScore, webRecipeToCard, type RecipeSites, type WebRecipe } from "./sources/webrecipes.js";
+import { canonicalUrl, fromMealieScrape, nameFromUrl, searchScore, webRecipeToCard, type RecipeSites, type WebRecipe } from "./sources/webrecipes.js";
 import type { Store } from "./store.js";
 import { mealDbToCard, type MealDb } from "./sources/mealdb.js";
 import type {
@@ -45,6 +45,8 @@ import type {
   Nutrition,
   PlanDay,
   HistoryRequest,
+  AddRecipeRequest,
+  ImportPreviewResponse,
   SaveRequest,
   SaveResponse,
   WeekResponse,
@@ -622,6 +624,53 @@ export class Service {
 
   // ------------------------------------------------------------------ save
 
+  /** Read the recipe on a page the household pasted in (schema.org data first, then Mealie's scraper). */
+  async previewUrl(rawUrl: string): Promise<ImportPreviewResponse> {
+    let url: URL;
+    try {
+      url = new URL(rawUrl.trim());
+      if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error("not http");
+    } catch {
+      throw new RecipeImportError("That doesn't look like a web address. Paste the whole link, starting with https://");
+    }
+    let recipe = this.deps.sites ? await this.deps.sites.read(url.href).catch(() => null) : null;
+    // Someone asked for this page, so Mealie's scraper gets a go even where the background reader holds back.
+    if (!recipe) recipe = (await this.mealie.testScrape(url.href).then((d) => fromMealieScrape(d, url.href)).catch(() => undefined)) ?? null;
+    if (!recipe) throw new RecipeImportError("Couldn't find a recipe on that page. You can type it in instead.");
+    const card = webRecipeToCard(recipe);
+    card.key = `link:${canonicalUrl(url.href)}`;
+    const book = await this.recipeSummaries(true);
+    const same = book.find((r) => normalize(r.name) === normalize(card.title) || (!!r.orgURL && canonicalUrl(r.orgURL) === canonicalUrl(url.href)));
+    return { card, existing: same ? { slug: same.slug, name: same.name } : undefined };
+  }
+
+  /** Save a recipe the household already knows: from a link (previewed) or typed in. */
+  async addKnown(req: AddRecipeRequest): Promise<SaveResponse> {
+    let card: Card;
+    if (req.manual) {
+      const m = req.manual;
+      card = {
+        key: `mine:${slugify(m.title)}`,
+        source: "web",
+        title: m.title.trim(),
+        description: m.description?.trim() || undefined,
+        image: m.image?.trim() || undefined,
+        tags: [],
+        servings: m.servings || undefined,
+        totalMinutes: m.totalMinutes || undefined,
+        ingredients: m.ingredients.map((l) => l.trim()).filter(Boolean),
+        instructions: m.instructions.map((l) => l.trim()).filter(Boolean),
+        sourceUrl: m.sourceUrl?.trim() || undefined,
+      };
+    } else if (req.card) {
+      card = req.card;
+    } else {
+      throw new RecipeImportError("Nothing to save");
+    }
+    if (req.suits) card = { ...card, suits: req.suits };
+    return this.save({ card, target: "book", known: true });
+  }
+
   async save(req: SaveRequest): Promise<SaveResponse> {
     const { card } = req;
     let recipeId: string;
@@ -645,7 +694,7 @@ export class Service {
         // Our own copy of the recipe (with the original page as its source link), so categories, tags and
         // the native name come along. For a web recipe, Mealie's own importer is the backup.
         try {
-          slug = await this.mealie.createFromSchemaJson(JSON.stringify(toSchemaOrg(card)), card.sourceUrl);
+          slug = await this.mealie.createFromSchemaJson(JSON.stringify(toSchemaOrg(card, { known: req.known })), card.sourceUrl);
         } catch (err) {
           if (card.source !== "web" || !card.sourceUrl) throw err;
           slug = await this.mealie.createFromUrl(card.sourceUrl);
@@ -779,6 +828,9 @@ export class Service {
   }
 }
 
+/** A problem with a recipe the household is adding, worth showing them as is. */
+export class RecipeImportError extends Error {}
+
 /** Build a schema.org Recipe object for Mealie's JSON importer. */
 /** Signature that lets an <img> load a proxied Mealie image without the passcode header. */
 export function imageSig(secret: string, id: string): string {
@@ -823,8 +875,8 @@ export function mealieNutrition(r: MealieRecipe): Nutrition | undefined {
   return Object.keys(out).length ? out : undefined;
 }
 
-export function toSchemaOrg(card: Card): Record<string, unknown> {
-  const keywords = [...card.tags, card.cuisine, card.region, "new to try"].filter(Boolean);
+export function toSchemaOrg(card: Card, opts: { known?: boolean } = {}): Record<string, unknown> {
+  const keywords = [...card.tags, card.cuisine, card.region, opts.known ? undefined : "new to try"].filter(Boolean);
   // An explicit empty "suits" means not a lunch/dinner dish (e.g. dessert): keep its own category.
   const categories =
     card.suits && card.suits.length === 0

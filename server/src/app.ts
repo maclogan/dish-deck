@@ -9,7 +9,7 @@ import { z } from "zod";
 import type { Config } from "./config.js";
 import { DIETS, DIET_IDS, GOALS, GOAL_IDS, MEALS, MEAL_IDS, STYLES, STYLE_IDS } from "./filters.js";
 import { MealieClient, MealieError } from "./mealie.js";
-import { Service, imageSig } from "./service.js";
+import { RecipeImportError, Service, imageSig } from "./service.js";
 import { AiRecipes } from "./sources/ai.js";
 import { MealDb } from "./sources/mealdb.js";
 import { PhotoFinder } from "./sources/photos.js";
@@ -92,6 +92,21 @@ const saveSchema = z.object({
   target: z.enum(["book", "plan"]),
   plan: z.object({ date: isoDate, entryType: mealType }).optional(),
 });
+
+const manualSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  ingredients: z.array(z.string().max(300)).max(80).refine((l) => l.some((x) => x.trim()), "Add at least one ingredient"),
+  instructions: z.array(z.string().max(3000)).max(60).refine((l) => l.some((x) => x.trim()), "Add at least one step"),
+  description: z.string().max(2000).optional(),
+  servings: z.number().int().min(0).max(100).optional(),
+  totalMinutes: z.number().int().min(0).max(2880).optional(),
+  image: z.string().url().max(2000).optional().or(z.literal("")),
+  sourceUrl: z.string().url().max(2000).optional().or(z.literal("")),
+});
+
+const addRecipeSchema = z
+  .object({ card: cardSchema.optional(), manual: manualSchema.optional(), suits: z.array(mealType).max(2).optional() })
+  .refine((b) => !!b.card !== !!b.manual, "Send either a card or a manual recipe");
 
 const proposalSchema = z.object({
   kind: z.enum(["existing", "recipe", "leftovers", "empty"]),
@@ -286,6 +301,9 @@ export function buildApp(
     if (err instanceof z.ZodError) {
       return reply.code(400).send({ error: "Invalid request", issues: err.issues });
     }
+    if (err instanceof RecipeImportError) {
+      return reply.code(422).send({ error: err.message });
+    }
     if (err instanceof MealieError) {
       app.log.error(err.message);
       return reply.code(502).send({ error: err.message });
@@ -334,6 +352,8 @@ export function buildApp(
   app.post("/api/save", async (req) => service.save(saveSchema.parse(req.body)));
   app.post("/api/history", async (req) => service.history(historySchema.parse(req.body)));
   app.get("/api/recipes", async () => service.book());
+  app.post("/api/recipes/preview", async (req) => service.previewUrl(z.object({ url: z.string().min(1).max(2000) }).parse(req.body).url));
+  app.post("/api/recipes/add", async (req) => service.addKnown(addRecipeSchema.parse(req.body)));
   app.get("/api/week", async () => service.week());
   app.post("/api/plan/generate", async (req) => service.generate(generateSchema.parse(req.body ?? {})));
   app.post("/api/plan/apply", async (req) => service.apply(applySchema.parse(req.body)));

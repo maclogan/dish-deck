@@ -135,6 +135,36 @@ export interface SaveRequest {
   card: Card;
   target: "book" | "plan";
   plan?: { date: string; entryType: MealType };
+  /** A recipe the household already knows (added by hand or from a link): not tagged "new to try". */
+  known?: boolean;
+}
+
+/** A recipe typed in by hand. */
+export interface ManualRecipe {
+  title: string;
+  ingredients: string[];
+  instructions: string[];
+  description?: string;
+  servings?: number;
+  totalMinutes?: number;
+  /** A photo address (otherwise one is looked up for the recipe book). */
+  image?: string;
+  /** Where the recipe came from, if it's online. */
+  sourceUrl?: string;
+}
+
+export interface ImportPreviewResponse {
+  card: Card;
+  /** A saved recipe with the same name or link. */
+  existing?: { slug: string; name: string };
+}
+
+export interface AddRecipeRequest {
+  /** A recipe read from a link (the preview's card, possibly with its title edited). */
+  card?: Card;
+  manual?: ManualRecipe;
+  /** Lunch, dinner or both; [] for anything else (dessert, sides, ...). */
+  suits?: MealType[];
 }
 
 export interface SaveResponse {
