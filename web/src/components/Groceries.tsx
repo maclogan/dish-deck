@@ -7,22 +7,19 @@ import { Sheet } from "./Sheet";
 function ItemRow(props: { item: GroceryItem; onEdit: () => void }) {
   const { item } = props;
   const toggle = () => groceries.change({ type: "check", item: item.id, checked: !item.checked });
-  const extra = [item.note, item.sources.length ? `for ${item.sources.join(", ")}` : ""].filter(Boolean).join(" · ");
+  // Only sizes are worth showing in the aisle ("14.5 oz"); "to taste" and recipe names live in the edit sheet.
+  const size = item.note?.split(", ").filter((n) => /\d/.test(n)).join(", ");
+  const amount = [item.amount, size && `(${size})`].filter(Boolean).join(" ");
   return (
     <li class={`grocery-item ${item.checked ? "done" : ""}`}>
       <button type="button" class="grocery-hit" onClick={toggle} aria-pressed={item.checked}>
-        <span class="grocery-check" aria-hidden="true">{item.checked && <IconCheck size={16} />}</span>
-        <span class="grocery-text">
-          <span class="grocery-line">
-            <span class="grocery-name">{item.name}</span>
-            {item.amount && <span class="grocery-amount">{item.amount}</span>}
-          </span>
-          {extra && !item.checked && <span class="grocery-extra">{extra}</span>}
-        </span>
+        <span class="grocery-check" aria-hidden="true">{item.checked && <IconCheck size={14} />}</span>
+        <span class="grocery-name">{item.name}</span>
+        {amount && <span class="grocery-amount">{amount}</span>}
       </button>
       {!item.checked && (
         <button type="button" class="grocery-more" aria-label={`Edit ${item.name}`} onClick={props.onEdit}>
-          <IconMore size={18} />
+          <IconMore size={16} />
         </button>
       )}
     </li>
@@ -59,11 +56,12 @@ function EditSheet(props: { item: GroceryItem | null; aisles: string[]; onClose:
             <span>Amount</span>
             <input value={amount} placeholder="e.g. 2 lb" onInput={(e) => setAmount((e.target as HTMLInputElement).value)} />
           </label>
-          {item.sources.length > 0 && <p class="small-note">For {item.sources.join(", ")}</p>}
+          {(item.sources.length > 0 || item.note) && (
+            <p class="small-note">{[item.sources.length ? `For ${item.sources.join(", ")}` : "", item.note ?? ""].filter(Boolean).join(" · ")}</p>
+          )}
           <button class="btn primary wide" type="submit">Save</button>
 
-          <h4>Aisle</h4>
-          <p class="small-note">Moving it is remembered: next time it goes on the list, it lands here.</p>
+          <h4>Aisle <span class="h4-note">remembered for next time</span></h4>
           <div class="chip-wrap">
             {props.aisles.map((a) => (
               <button
@@ -119,9 +117,8 @@ function MenuSheet(props: { open: boolean; aisles: string[]; checkedCount: numbe
             }}
           />
           <span class="switch" />
-          <span>Leave out staples and what's on hand</span>
+          <span>Skip staples and on-hand items</span>
         </label>
-        <p class="small-note">When adding recipes: skips salt, oil and the like, and foods marked on hand in Mealie.</p>
 
         <div class="grocery-menu-actions">
           <button
@@ -149,8 +146,7 @@ function MenuSheet(props: { open: boolean; aisles: string[]; checkedCount: numbe
           </button>
         </div>
 
-        <h4>Aisle order</h4>
-        <p class="small-note">Put the aisles in the order you walk your store.</p>
+        <h4>Aisle order <span class="h4-note">as you walk the store</span></h4>
         <ol class="aisle-order">
           {props.aisles.map((a, i) => (
             <li key={a}>
@@ -205,10 +201,13 @@ export function Groceries(props: { notify: (message: string, link?: string, erro
 
   return (
     <div class="groceries">
-      <div class="week-head">
+      <div class="grocery-head">
         <h2>
-          Groceries {toGet.length > 0 && <span class="grocery-count">{toGet.length} to get</span>}
+          Groceries {toGet.length > 0 && <span class="grocery-count">{toGet.length}</span>}
         </h2>
+        <button type="button" class="btn small" disabled={busy} onClick={addWeek} title="Add the ingredients for meals planned in the next 7 days">
+          <IconCalendar size={16} /> {busy ? "Adding…" : "Add week"}
+        </button>
         <button type="button" class="icon-btn" aria-label="List options" onClick={() => setMenu(true)}>
           <IconMore size={18} />
         </button>
@@ -216,7 +215,7 @@ export function Groceries(props: { notify: (message: string, link?: string, erro
 
       {offline && pending > 0 && (
         <p class="grocery-offline" role="status">
-          Offline: {pending} change{pending === 1 ? "" : "s"} will sync when you're back online.
+          Offline · {pending} change{pending === 1 ? "" : "s"} waiting to sync
         </p>
       )}
 
@@ -224,7 +223,7 @@ export function Groceries(props: { notify: (message: string, link?: string, erro
         <input
           type="text"
           enterKeyHint="done"
-          placeholder="Add an item, e.g. 2 lb ground beef"
+          placeholder="Add item"
           value={text}
           onInput={(e) => setText((e.target as HTMLInputElement).value)}
           aria-label="Add an item"
@@ -234,24 +233,15 @@ export function Groceries(props: { notify: (message: string, link?: string, erro
         </button>
       </form>
 
-      <button type="button" class="btn wide" disabled={busy} onClick={addWeek}>
-        <IconCalendar size={18} /> {busy ? "Adding…" : "Add this week's meals"}
-      </button>
-
       {!state && <div class="empty"><div class="spinner" /></div>}
 
       {state && !items.length && (
-        <div class="empty">
-          <p>The list is empty.</p>
-          <p class="small-note">Add this week's meals, add ingredients from any recipe, or type items above.</p>
-        </div>
+        <p class="grocery-done">Nothing on the list.</p>
       )}
 
       {byAisle.map((g) => (
         <section class="grocery-aisle" key={g.aisle}>
-          <h3>
-            {g.aisle} <span>{g.items.length}</span>
-          </h3>
+          <h3>{g.aisle}</h3>
           <ul>
             {g.items.map((i) => (
               <ItemRow key={i.id} item={i} onEdit={() => setEditing(i)} />
@@ -260,13 +250,13 @@ export function Groceries(props: { notify: (message: string, link?: string, erro
         </section>
       ))}
 
-      {state && items.length > 0 && !toGet.length && <p class="grocery-done">Everything's in the cart.</p>}
+      {state && items.length > 0 && !toGet.length && <p class="grocery-done">All done.</p>}
 
       {inCart.length > 0 && (
         <section class="grocery-aisle cart">
           <h3>
             <button type="button" class="link-btn plain" onClick={() => setCartOpen(!cartOpen)} aria-expanded={cartOpen}>
-              In the cart <span>{inCart.length}</span>
+              In cart <span>{inCart.length}</span>
             </button>
             <button type="button" class="link-btn" onClick={() => groceries.change({ type: "clear", which: "checked" })}>
               Clear

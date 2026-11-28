@@ -806,3 +806,31 @@ describe("adding a known recipe", () => {
     expect(empty.statusCode).toBe(400);
   });
 });
+
+describe("other weeks", () => {
+  it("shows, plans and shops for next week", async () => {
+    const { service, plans, recipes } = setup();
+    const tacos = recipes.find((r) => r.name === "Beef Tacos")!;
+    plans.push({ id: 70, date: "2026-11-26", entryType: "dinner", recipeId: tacos.id, recipe: tacos });
+    const app = buildApp(config, { service, store: new Store(":memory:"), dining: null });
+
+    const thisWeek = (await app.inject({ method: "GET", url: "/api/week" })).json();
+    const next = (await app.inject({ method: "GET", url: "/api/week?offset=1" })).json();
+    expect(thisWeek.days.map((d: { date: string }) => d.date)).toEqual(["2026-11-18", "2026-11-19", "2026-11-20", "2026-11-21", "2026-11-22", "2026-11-23", "2026-11-24"]);
+    expect(next.days[0].date).toBe("2026-11-25");
+    expect(next.days[1].dinner).toMatchObject({ kind: "existing", name: "Beef Tacos" });
+    const last = (await app.inject({ method: "GET", url: "/api/week?offset=-1" })).json();
+    expect(last.days[0].date).toBe("2026-11-11");
+    expect((await app.inject({ method: "GET", url: "/api/week?offset=99" })).statusCode).toBe(400);
+
+    const proposed = (await app.inject({ method: "POST", url: "/api/plan/generate", payload: { offset: 1 } })).json();
+    expect(proposed.days[0].date).toBe("2026-11-25");
+    expect(proposed.days[1].dinner.kind).toBe("existing");
+    expect((await app.inject({ method: "POST", url: "/api/plan/generate", payload: { offset: -1 } })).statusCode).toBe(400);
+
+    const shopNext = (await app.inject({ method: "POST", url: "/api/groceries/week", payload: { offset: 1 } })).json();
+    expect(shopNext.result).toMatchObject({ meals: 1 });
+    const shopSoon = (await app.inject({ method: "POST", url: "/api/groceries/week", payload: {} })).json();
+    expect(shopSoon.result).toMatchObject({ meals: 0 });
+  });
+});

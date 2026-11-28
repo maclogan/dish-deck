@@ -16,7 +16,7 @@ import {
 import { IconRefresh, IconSearch, IconSliders, IconSparkle } from "../icons";
 import { Deck, type Action } from "./Deck";
 import { DetailSheet } from "./DetailSheet";
-import { PlanSheet, dayLabel } from "./PlanSheet";
+import { PlanSheet, dateLabel } from "./PlanSheet";
 import { Recipes } from "./Recipes";
 
 type Source = "new" | "saved";
@@ -235,8 +235,7 @@ export function Discover(props: {
     setSaving(true);
     try {
       const res = await api.save({ card, target: "plan", plan: { date, entryType } });
-      const day = props.days?.find((d) => d.date === date);
-      const when = day ? dayLabel(date, day.weekday, props.today) : date;
+      const when = dateLabel(date, props.today);
       props.notify(`Added to ${when} ${entryType}${res.alreadyInBook ? "" : " and saved to recipes"}`, res.recipeUrl);
       setPlanCard(null);
       props.refreshWeek();

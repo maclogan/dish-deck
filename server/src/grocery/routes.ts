@@ -2,7 +2,7 @@
 //   GET  /api/groceries?rev=N   the list, or { unchanged: true } when nothing changed since rev N
 //   POST /api/groceries/ops     queued changes from a phone (checks, typed items, moves, edits, ...)
 //   POST /api/groceries/lines   a recipe's ingredient lines
-//   POST /api/groceries/week    every recipe planned for the next 7 days
+//   POST /api/groceries/week    every recipe planned for the next 7 days (or one plan week)
 
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
@@ -31,7 +31,12 @@ const linesSchema = z.object({
   skipOnHand: z.boolean().default(true),
   ai: z.boolean().default(false),
 });
-const weekSchema = z.object({ skipOnHand: z.boolean().default(true), ai: z.boolean().default(false) });
+const weekSchema = z.object({
+  skipOnHand: z.boolean().default(true),
+  ai: z.boolean().default(false),
+  /** A plan week (0 = current, 1 = next, ...); without it, the next 7 days. */
+  offset: z.number().int().min(0).max(8).optional(),
+});
 
 /** How long a request waits for AI to sort unknown items; later answers still land (phones see them on their next check). */
 const AI_WAIT_MS = 8_000;
@@ -87,7 +92,7 @@ export function registerGroceries(
 
   app.post("/api/groceries/week", async (req): Promise<GroceryAddResponse> => {
     const body = weekSchema.parse(req.body ?? {});
-    const meals = await service.plannedMeals();
+    const meals = await service.plannedMeals(body.offset);
     const already = list.added(meals.map((m) => m.ref));
     const todo = meals.filter((m) => !already.has(m.ref));
     const check = await onHand(body.skipOnHand);

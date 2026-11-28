@@ -110,7 +110,7 @@ export function DetailSheet(props: {
               </button>
             )}
             <button class="btn amber" onClick={() => props.onAction(card, "plan")}>
-              <IconCalendar size={18} /> This week
+              <IconCalendar size={18} /> Plan it
             </button>
           </div>
         </div>
