@@ -18,6 +18,8 @@ import { allSites, siteList } from "./sources/sites.js";
 import { RecipeSites, fromMealieScrape } from "./sources/webrecipes.js";
 import { Store } from "./store.js";
 import { AccessTrust } from "./access.js";
+import { GroceryList } from "./grocery/list.js";
+import { registerGroceries } from "./grocery/routes.js";
 import { AiDining } from "./dining/ai.js";
 import { Chatter } from "./dining/chatter.js";
 import { PlacesClient } from "./dining/places.js";
@@ -326,6 +328,7 @@ export function buildApp(
   });
 
   registerDining(app, dining);
+  registerGroceries(app, { list: new GroceryList(store), service, ai, staples: config.staples, warn });
 
   app.post("/api/deck", async (req) => service.deck(deckSchema.parse(req.body)));
   app.post("/api/save", async (req) => service.save(saveSchema.parse(req.body)));

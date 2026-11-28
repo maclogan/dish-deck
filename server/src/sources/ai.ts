@@ -197,6 +197,25 @@ const TOOL: Anthropic.Tool = {
   },
 };
 
+const AISLES_TOOL: Anthropic.Tool = {
+  name: "sort_groceries",
+  description: "Say which grocery store aisle each item is in.",
+  input_schema: {
+    type: "object",
+    properties: {
+      items: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: { name: { type: "string", description: "The item, exactly as given." }, aisle: { type: "string" } },
+          required: ["name", "aisle"],
+        },
+      },
+    },
+    required: ["items"],
+  },
+};
+
 const NAMES_TOOL: Anthropic.Tool = {
   name: "suggest_dishes",
   description: "Return dish names (no recipes) for a home cook.",
@@ -319,6 +338,33 @@ export class AiRecipes {
         suits: (Array.isArray(d.suits) ? d.suits : []).filter((x): x is MealType => x === "lunch" || x === "dinner"),
         wikipediaTitle: d.wikipediaTitle?.trim() || undefined,
       }));
+  }
+
+  /** Which grocery aisle each item is in. Only asked about items the built-in list doesn't know; cached by the caller. */
+  async sortAisles(names: string[], aisles: readonly string[]): Promise<{ name: string; aisle: string }[]> {
+    if (!names.length) return [];
+    const res = await this.client.messages.create({
+      model: this.model,
+      max_tokens: 1500,
+      tools: [AISLES_TOOL],
+      tool_choice: { type: "tool", name: AISLES_TOOL.name },
+      messages: [
+        {
+          role: "user",
+          content: [
+            `Which aisle of a typical US grocery store is each of these in? Aisles: ${aisles.join("; ")}.`,
+            "Specialty Asian, Latin, Indian and Middle Eastern ingredients go in International. Use Other only if it isn't sold in grocery stores.",
+            `Items: ${names.slice(0, 60).join("; ")}`,
+          ].join("\n"),
+        },
+      ],
+    });
+    const block = res.content.find((b) => b.type === "tool_use");
+    if (!block || block.type !== "tool_use") return [];
+    const raw = (block.input as { items?: { name?: unknown; aisle?: unknown }[] }).items ?? [];
+    return raw
+      .filter((i) => typeof i?.name === "string" && typeof i?.aisle === "string")
+      .map((i) => ({ name: String(i.name), aisle: String(i.aisle) }));
   }
 
   async generate(req: AiRequest): Promise<AiCard[]> {

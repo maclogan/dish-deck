@@ -77,3 +77,18 @@ export const IconBan = ({ size, ...p }: P) => (
 export const IconFork = ({ size, ...p }: P) => (
   <svg {...base(size)} {...p}><path d="M7 2v8a2 2 0 0 0 4 0V2M9 10v12M17 2c-2 1.5-3 4-3 7h3v13" /></svg>
 );
+export const IconCart = ({ size, ...p }: P) => (
+  <svg {...base(size)} {...p}><circle cx="9" cy="20" r="1.4" /><circle cx="18" cy="20" r="1.4" /><path d="M2.5 3.5h3l2.4 11.2a1.6 1.6 0 0 0 1.6 1.3h8.3a1.6 1.6 0 0 0 1.6-1.2l1.6-6.8H6.6" /></svg>
+);
+export const IconPlus = ({ size, ...p }: P) => (
+  <svg {...base(size)} {...p}><path d="M12 5v14M5 12h14" /></svg>
+);
+export const IconUp = ({ size, ...p }: P) => (
+  <svg {...base(size)} {...p}><path d="m6 15 6-6 6 6" /></svg>
+);
+export const IconDown = ({ size, ...p }: P) => (
+  <svg {...base(size)} {...p}><path d="m6 9 6 6 6-6" /></svg>
+);
+export const IconTrash = ({ size, ...p }: P) => (
+  <svg {...base(size)} {...p}><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
+);

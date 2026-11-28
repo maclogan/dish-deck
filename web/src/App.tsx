@@ -2,9 +2,13 @@ import { useEffect, useState } from "preact/hooks";
 import { ApiError, api, setPasscode, storageGet, storageSet, type AppConfigResponse, type PlanDay } from "./api";
 import { Discover } from "./components/Discover";
 import { EatOut } from "./components/dining/EatOut";
+import { Groceries } from "./components/Groceries";
 import { Week } from "./components/Week";
-import { IconCalendar, IconExternal, IconFork, IconLock, IconSparkle } from "./icons";
+import { groceries } from "./groceries";
+import { IconCalendar, IconCart, IconExternal, IconFork, IconLock, IconSparkle } from "./icons";
 import { todayIso } from "./text";
+
+type Tab = "discover" | "week" | "groceries" | "eat";
 
 interface Toast {
   id: number;
@@ -19,7 +23,11 @@ export function App() {
   const [needPasscode, setNeedPasscode] = useState(false);
   const [passInput, setPassInput] = useState("");
   const [passError, setPassError] = useState<string | null>(null);
-  const [tab, setTab] = useState<"discover" | "week" | "eat">(() => (storageGet("dishdeck.tab") === "eat" ? "eat" : "discover"));
+  // Reopen Eat out or Groceries where it was left (handy in the store); the other tabs start at Discover.
+  const [tab, setTab] = useState<Tab>(() => {
+    const saved = storageGet("dishdeck.tab");
+    return saved === "eat" || saved === "groceries" ? saved : "discover";
+  });
   /** Discover is showing the "Our recipes" grid, which gets a wider page. */
   const [bookOpen, setBookOpen] = useState(false);
   const [days, setDays] = useState<PlanDay[] | null>(null);
@@ -32,7 +40,9 @@ export function App() {
     storageSet("dishdeck.ai", next ? "on" : "off");
   };
 
-  const pickTab = (t: "discover" | "week" | "eat") => {
+  useEffect(() => groceries.setAi(!!config?.aiEnabled && aiOn), [config?.aiEnabled, aiOn]);
+
+  const pickTab = (t: Tab) => {
     setTab(t);
     storageSet("dishdeck.tab", t);
   };
@@ -177,6 +187,8 @@ export function App() {
             notify={notify}
             onWide={setBookOpen}
           />
+        ) : shown === "groceries" ? (
+          <Groceries notify={notify} />
         ) : shown === "eat" && config.dining?.enabled ? (
           <EatOut config={config} aiOn={config.aiEnabled && aiOn} notify={notify} />
         ) : (
@@ -192,6 +204,10 @@ export function App() {
         <button class={tab === "week" ? "on" : ""} onClick={() => { pickTab("week"); refreshWeek(); }}>
           <IconCalendar size={22} />
           <span>This week</span>
+        </button>
+        <button class={tab === "groceries" ? "on" : ""} onClick={() => pickTab("groceries")}>
+          <IconCart size={22} />
+          <span>Groceries</span>
         </button>
         {config.dining?.enabled && (
           <button class={tab === "eat" ? "on" : ""} onClick={() => pickTab("eat")}>

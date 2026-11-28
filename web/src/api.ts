@@ -13,6 +13,9 @@ import type {
   PlaceDetails,
   DeckResponse,
   GenerateRequest,
+  GroceryAddResponse,
+  GroceryOp,
+  GroceryState,
   HistoryRequest,
   SaveRequest,
   SaveResponse,
@@ -95,6 +98,14 @@ export const api = {
   week: () => call<WeekResponse>("GET", "/api/week"),
   generate: (req: GenerateRequest) => call<WeekResponse>("POST", "/api/plan/generate", req),
   apply: (req: ApplyRequest) => call<{ created: number; removed: number; skipped: number }>("POST", "/api/plan/apply", req),
+  groceries: {
+    get: (rev?: number) =>
+      call<GroceryState | { rev: number; unchanged: true }>("GET", `/api/groceries${rev !== undefined ? `?rev=${rev}` : ""}`),
+    ops: (ops: GroceryOp[], ai: boolean) => call<GroceryState>("POST", "/api/groceries/ops", { ops, ai }),
+    lines: (req: { title?: string; lines: string[]; skipOnHand: boolean; ai: boolean }) =>
+      call<GroceryAddResponse>("POST", "/api/groceries/lines", req),
+    week: (req: { skipOnHand: boolean; ai: boolean }) => call<GroceryAddResponse>("POST", "/api/groceries/week", req),
+  },
   dining: {
     search: (req: DiningSearchRequest) => call<DiningSearchResponse>("POST", "/api/dining/search", req),
     enrich: (ids: string[], m: Moment) => call<EnrichResponse>("POST", "/api/dining/enrich", { ids, ...m }),

@@ -27,6 +27,7 @@ Dish Deck is a small, mobile-first web app you install on your phone (it's a PWA
   - recently eaten meals are avoided
   - proteins rotate, and proteins you have on hand get a boost
   - busy days get quick dinners
+- **Groceries**: a shared shopping list sorted by aisle. See [Groceries](#groceries).
 - **Eat out** (optional tab, needs a Google Maps key): find somewhere to eat today. See [Eat out](#eat-out).
 - Light and dark mode, works offline for the app shell, optional household passcode.
 
@@ -246,6 +247,19 @@ Everything is cached in `DATA_DIR`: site indexes, recipes, dish lists, which pag
 - Docker Compose: `docker compose --profile search up -d` and set `SEARXNG_URL=http://searxng:8080`.
 
 Recipes stay their authors' work: cards link to the original page, and saved recipes keep that link in Mealie.
+
+## Groceries
+
+The **Groceries** tab is the household's shopping list, grouped by store aisle. It's kept in Dish Deck's own data file (no extra service or account).
+
+- **Add the week:** *Add this week's meals* (also on *This week*) puts the ingredients of every recipe planned in Mealie for the next 7 days on the list. A meal that's already been added isn't added again.
+- **Add a recipe:** *Add ingredients to groceries* on any recipe card, new idea or saved.
+- **Type an item:** "2 lb ground beef", "paper towels".
+- **Amounts add up:** the same item from several recipes becomes one line ("Garlic: 7 cloves", "Ground beef: 1½ lb", "1 cup + 2 cans"), with which recipes it's for.
+- **Leaves out what you have:** staples (`STAPLES`: salt, oil, …) and foods marked on hand in Mealie are skipped when adding recipes. Turn this off in the list's menu.
+- **Sorted by aisle:** a built-in list knows several hundred common groceries, including Korean, Indian, Mexican and Middle Eastern pantry items. Move an item to another aisle and it's remembered for next time. With AI on, items the list doesn't know are sorted by Claude once (a few dozen tokens) and remembered.
+- **Your store's order:** put the aisles in the order you walk your store, from the list's menu.
+- **In the store:** tap an item to check it off. Checked items move to *In the cart*. Both phones see each other's changes within a few seconds. With no signal, check-offs are saved on the phone and sent when it's back online.
 
 ## Eat out
 

@@ -63,8 +63,11 @@ export function normalize(text: string): string {
 }
 
 /** Very small English singularizer, good enough for food names. */
+const IRREGULAR: Record<string, string> = { leaves: "leaf", loaves: "loaf", halves: "half", knives: "knife", calves: "calf" };
+
 export function singular(word: string): string {
   if (word.length <= 3) return word;
+  if (IRREGULAR[word]) return IRREGULAR[word]!;
   if (word.endsWith("ies")) return word.slice(0, -3) + "y";
   if (/(oes|ches|shes|sses|xes|zes)$/.test(word)) return word.slice(0, -2);
   if (word.endsWith("s") && !word.endsWith("ss") && !word.endsWith("us")) return word.slice(0, -1);

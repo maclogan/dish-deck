@@ -1,6 +1,8 @@
+import { useEffect, useState } from "preact/hooks";
 import type { Card } from "../api";
+import { addedMessage, groceries } from "../groceries";
 import { canonicalWords } from "../text";
-import { IconBook, IconCalendar, IconExternal, IconX } from "../icons";
+import { IconBook, IconCalendar, IconCart, IconCheck, IconExternal, IconX } from "../icons";
 import { OnHandBadge, RecipeImage } from "./CardFace";
 import { Sheet } from "./Sheet";
 import type { Action } from "./Deck";
@@ -15,6 +17,17 @@ export function DetailSheet(props: {
   const { card } = props;
   const missing = new Set((card?.onHand?.missing ?? []).map(canonicalWords));
   const isMissing = (line: string) => [...missing].some((m) => m && canonicalWords(line).includes(m));
+  const [shop, setShop] = useState<{ busy?: boolean; done?: string; error?: string }>({});
+  useEffect(() => setShop({}), [card?.key]);
+  const addToList = async () => {
+    if (!card) return;
+    setShop({ busy: true });
+    try {
+      setShop({ done: addedMessage(await groceries.addRecipe(card.title, card.ingredients)) });
+    } catch (err) {
+      setShop({ error: err instanceof Error ? err.message : "Couldn't add to groceries" });
+    }
+  };
 
   return (
     <Sheet open={!!card} title={card?.title} onClose={props.onClose}>
@@ -61,6 +74,15 @@ export function DetailSheet(props: {
           </ul>
           {card.onHand && card.onHand.missing.length > 0 && (
             <p class="tiny">Highlighted items aren't marked on hand in Mealie.</p>
+          )}
+          {card.ingredients.length > 0 && (
+            <div class="add-groceries">
+              <button type="button" class="btn ghost" disabled={shop.busy || !!shop.done} onClick={addToList}>
+                {shop.done ? <IconCheck size={18} /> : <IconCart size={18} />}
+                {shop.busy ? "Adding…" : shop.done ? "On the grocery list" : "Add ingredients to groceries"}
+              </button>
+              {(shop.done || shop.error) && <p class={`small-note ${shop.error ? "pass-error" : ""}`}>{shop.done ?? shop.error}</p>}
+            </div>
           )}
 
           <h4>Steps</h4>
