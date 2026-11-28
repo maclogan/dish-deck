@@ -1,8 +1,29 @@
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { api, type MealType, type PlanDay, type Proposal } from "../api";
 import { addedMessage, groceries } from "../groceries";
-import { IconCart, IconCheck, IconRefresh, IconShuffle } from "../icons";
+import { IconCart, IconCheck, IconLeft, IconRefresh, IconRight, IconShuffle } from "../icons";
 import { dayLabel } from "./PlanSheet";
+
+/** How far back and ahead the week arrows go. */
+const MIN_OFFSET = -8;
+const MAX_OFFSET = 8;
+
+export function weekTitle(offset: number) {
+  if (offset === 0) return "This week";
+  if (offset === 1) return "Next week";
+  if (offset === -1) return "Last week";
+  return offset > 1 ? `In ${offset} weeks` : `${-offset} weeks ago`;
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** "Nov 30 – Dec 6" */
+export function rangeLabel(days: PlanDay[]) {
+  const f = (iso: string) => `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${Number(iso.slice(8, 10))}`;
+  const a = days[0]?.date;
+  const b = days[days.length - 1]?.date;
+  if (!a || !b) return "";
+  return a.slice(5, 7) === b.slice(5, 7) ? `${f(a)} – ${Number(b.slice(8, 10))}` : `${f(a)} – ${f(b)}`;
+}
 
 const BADGE: Record<Proposal["kind"], string> = {
   existing: "Planned",
@@ -40,8 +61,25 @@ export function Week(props: {
   const [preview, setPreview] = useState<PlanDay[] | null>(null);
   const [replaceExisting, setReplaceExisting] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [offset, setOffset] = useState(0);
+  /** Other weeks are loaded here; the current week comes from the app (it's shared with Discover). */
+  const [other, setOther] = useState<{ offset: number; days: PlanDay[] } | null>(null);
 
-  const shown = preview ?? props.days;
+  const loadOther = (o: number) =>
+    api
+      .week(o)
+      .then((w) => setOther({ offset: o, days: w.days }))
+      .catch((e) => props.notify(e instanceof Error ? e.message : "Couldn't load that week", undefined, true));
+
+  useEffect(() => {
+    setPreview(null);
+    if (offset !== 0) void loadOther(offset);
+  }, [offset]);
+
+  const weekDays = offset === 0 ? props.days : other?.offset === offset ? other.days : null;
+  const shown = preview ?? weekDays;
+  const past = offset < 0;
+  const refresh = () => (offset === 0 ? props.refreshWeek() : void loadOther(offset));
 
   const run = async <T,>(fn: () => Promise<T>) => {
     setBusy(true);
@@ -57,7 +95,7 @@ export function Week(props: {
 
   const randomize = () =>
     run(async () => {
-      const res = await api.generate({ replaceExisting });
+      const res = await api.generate({ replaceExisting, offset });
       setPreview(res.days);
     });
 
@@ -74,7 +112,7 @@ export function Week(props: {
           if (day[t].kind !== "empty") locked[`${day.date}|${t}`] = day[t];
         }
       });
-      const res = await api.generate({ replaceExisting, locked });
+      const res = await api.generate({ replaceExisting, locked, offset });
       setPreview(res.days);
     });
 
@@ -92,16 +130,32 @@ export function Week(props: {
           : `Added ${res.created} meal${res.created === 1 ? "" : "s"} to Mealie${extra.length ? ` (${extra.join(", ")})` : ""}`,
       );
       setPreview(null);
-      props.refreshWeek();
+      refresh();
     });
 
   const newCount = preview?.reduce((n, d) => n + [d.lunch, d.dinner].filter((p) => p.kind === "recipe" || p.kind === "leftovers").length, 0) ?? 0;
 
   return (
     <div class="week">
+      <div class="week-nav">
+        <button class="icon-btn" aria-label="Previous week" disabled={busy || !!preview || offset <= MIN_OFFSET} onClick={() => setOffset(offset - 1)}>
+          <IconLeft size={20} />
+        </button>
+        <div class="week-nav-title">
+          <h2>{preview ? `Proposed: ${weekTitle(offset).toLowerCase()}` : weekTitle(offset)}</h2>
+          <span>{shown ? rangeLabel(shown) : " "}</span>
+        </div>
+        <button class="icon-btn" aria-label="Next week" disabled={busy || !!preview || offset >= MAX_OFFSET} onClick={() => setOffset(offset + 1)}>
+          <IconRight size={20} />
+        </button>
+      </div>
+      {offset !== 0 && !preview && (
+        <button type="button" class="link-btn week-back" onClick={() => setOffset(0)}>
+          Back to this week
+        </button>
+      )}
       <div class="week-head">
-        <h2>{preview ? "Proposed week" : "This week"}</h2>
-        {!preview && (
+        {!preview && !past && (
           <label class="toggle small">
             <input type="checkbox" checked={replaceExisting} onChange={(e) => setReplaceExisting((e.target as HTMLInputElement).checked)} />
             <span class="switch" />
@@ -134,17 +188,17 @@ export function Week(props: {
               <IconCheck size={18} /> Save {newCount || ""}
             </button>
           </>
-        ) : (
+        ) : past ? null : (
           <>
-            <button class="btn primary wide" disabled={busy || !props.days} onClick={randomize}>
+            <button class="btn primary wide" disabled={busy || !weekDays} onClick={randomize}>
               <IconShuffle size={18} /> {busy ? "Working…" : "Randomize lunches & dinners"}
             </button>
             <button
               class="btn wide"
-              disabled={busy || !props.days}
-              onClick={() => run(async () => props.notify(addedMessage(await groceries.addWeek())))}
+              disabled={busy || !weekDays}
+              onClick={() => run(async () => props.notify(addedMessage(await groceries.addWeek(offset))))}
             >
-              <IconCart size={18} /> Add the next 7 days to groceries
+              <IconCart size={18} /> Add {offset === 0 ? "this week" : offset === 1 ? "next week" : "that week"} to groceries
             </button>
           </>
         )}

@@ -119,8 +119,11 @@ const proposalSchema = z.object({
   leftoverFriendly: z.boolean().optional(),
 });
 
+const weekOffset = z.coerce.number().int().min(-8).max(8);
+
 const generateSchema = z.object({
   replaceExisting: z.boolean().default(false),
+  offset: weekOffset.min(0).default(0),
   locked: z.record(z.string(), proposalSchema).optional(),
 });
 
@@ -354,7 +357,7 @@ export function buildApp(
   app.get("/api/recipes", async () => service.book());
   app.post("/api/recipes/preview", async (req) => service.previewUrl(z.object({ url: z.string().min(1).max(2000) }).parse(req.body).url));
   app.post("/api/recipes/add", async (req) => service.addKnown(addRecipeSchema.parse(req.body)));
-  app.get("/api/week", async () => service.week());
+  app.get("/api/week", async (req) => service.week(weekOffset.default(0).parse((req.query as { offset?: string } | undefined)?.offset)));
   app.post("/api/plan/generate", async (req) => service.generate(generateSchema.parse(req.body ?? {})));
   app.post("/api/plan/apply", async (req) => service.apply(applySchema.parse(req.body)));
 

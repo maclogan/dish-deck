@@ -189,7 +189,7 @@ export function Deck(props: {
               </div>
               <div class={`zone zone-plan-area ${zone === "plan" ? "active" : ""}`}>
                 <IconCalendar size={28} />
-                <span>Add to this week</span>
+                <span>Plan it</span>
               </div>
             </>
           )}
@@ -197,21 +197,31 @@ export function Deck(props: {
       )}
 
       <div class="deck-actions">
-        <button class="round-btn skip" aria-label="Skip" onClick={() => fly("skip")}>
-          <IconX size={26} />
-        </button>
-        {!saved && (
-          <button class="round-btn book" aria-label="Save to recipes" onClick={() => fly("book")}>
-            <IconBook size={26} />
+        <div class="deck-action">
+          <button class="round-btn skip" aria-label="Skip" onClick={() => fly("skip")}>
+            <IconX size={26} />
           </button>
+          <span class="deck-label">Skip</span>
+          <span class="deck-gesture">swipe ←</span>
+        </div>
+        {!saved && (
+          <div class="deck-action">
+            <button class="round-btn book" aria-label="Save to recipes" onClick={() => fly("book")}>
+              <IconBook size={26} />
+            </button>
+            <span class="deck-label">Save</span>
+            <span class="deck-gesture">swipe ↗</span>
+          </div>
         )}
-        <button class="round-btn plan" aria-label="Add to this week" onClick={() => fly("plan")}>
-          <IconCalendar size={26} />
-        </button>
+        <div class="deck-action">
+          <button class="round-btn plan" aria-label="Plan it" onClick={() => fly("plan")}>
+            <IconCalendar size={26} />
+          </button>
+          <span class="deck-label">Plan it</span>
+          <span class="deck-gesture">{saved ? "swipe →" : "swipe ↘"}</span>
+        </div>
       </div>
-      <p class="hint">
-        {saved ? "Left: skip · Right: this week · Tap: details" : "Top-right: save · Bottom-right: this week · Left: skip"}
-      </p>
+      <p class="hint">Tap a card for ingredients and steps</p>
     </div>
   );
 }

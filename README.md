@@ -10,7 +10,7 @@ Dish Deck is a small, mobile-first web app you install on your phone (it's a PWA
 ## Features
 
 - **Swipe deck**
-  - Drag a card **top-right** to save it to Mealie, **bottom-right** to save it *and* put it on a day's lunch or dinner, **left** to skip. Tap a card for ingredients and steps.
+  - Drag a card **top-right** to save it to Mealie, **bottom-right** to save it *and* put it on a day's lunch or dinner (this week or next), **left** to skip, or use the labeled buttons under the card. Tap a card for ingredients and steps.
   - **Real recipes from trusted sites**: pick a cuisine (or, with AI on, type a craving) and the cards are real recipes from well-regarded sites for that cuisine, e.g. The Woks of Life and Red House Spice for Chinese, Korean Bapsang for Korean, Pati Jinich for Mexican. Each card shows the site and links back to it. See [Where recipes come from](#where-recipes-come-from).
   - **Authentic by default**: with AI on, Claude picks the dishes: home-style cooking from each cuisine's regions (rotating, e.g. Sichuan and Dongbei one deal, Cantonese and Yunnan the next), with the dish's native name. It only names dishes, which keeps token use small; the recipes come from the sites. The **Style** filter switches to *Weeknight shortcuts* or *Takeout favorites*.
   - **AI is optional.** With it off, everything still comes from the trusted sites, free: a cuisine browses that cuisine's sites, a typed search looks through the sites' indexes ("salmon", "dumplings", "noodle soup"), and plain browsing draws from every site. [TheMealDB](https://www.themealdb.com) is the backup, and handles the *Type* filter (Beef, Pasta, …). Flipping the **AI** switch keeps your filters and the card you're looking at.
@@ -23,7 +23,8 @@ Dish Deck is a small, mobile-first web app you install on your phone (it's a PWA
 - **Recipe book**: "Our recipes" shows every saved Mealie recipe at once as a grid of cards. Search by name or ingredient, filter by meal, dietary needs, nutrition, category/tag or "have everything on hand", and sort by name, newest or oldest saved, quickest, rating or fewest missing ingredients. Tap a card to see it or add it to this week.
 - **Filters** (pick as many as you like; within a filter, picks mean "any of these", e.g. lunch or dinner): meal (breakfast, lunch, dinner, dessert, snack), dietary restrictions and allergies (vegetarian, vegan, pescatarian, gluten-, dairy-, egg-, nut-, shellfish- and soy-free) and nutrition goals (low calorie, low carb, keto, high protein, high fiber, low fat). Dietary filters are the exception: a card must meet all of them, and they check every card's ingredients, whatever the source. Nutrition goals use AI estimates for new ideas (TheMealDB has no nutrition data) and Mealie's nutrition fields or tags for saved recipes. On *New ideas*, filter changes apply when you close the filter panel (or tap **Apply filters**). Long lists like cuisine show the most common options first, with **+N more** for the rest.
 - **Use what's on hand**: only show dishes you can mostly make with the foods marked *on hand* in Mealie, allowing up to *N* missing ingredients. For saved recipes it uses Mealie's own recipe finder.
-- **Randomize this week**: fills open lunch and dinner slots for the next 7 days from your saved recipes, then lets you reroll any slot before saving. It's rules-based, so it's free and predictable:
+- **Any week**: the arrows on *This week* step back to see past weeks and ahead to see and plan future ones (up to 8 weeks either way).
+- **Randomize a week**: fills open lunch and dinner slots in this week or a future one from your saved recipes, then lets you reroll any slot before saving. It's rules-based, so it's free and predictable:
   - dinners that make leftovers become the next day's lunch
   - recently eaten meals are avoided
   - proteins rotate, and proteins you have on hand get a boost
@@ -253,7 +254,7 @@ Recipes stay their authors' work: cards link to the original page, and saved rec
 
 The **Groceries** tab is the household's shopping list, grouped by store aisle. It's kept in Dish Deck's own data file (no extra service or account).
 
-- **Add the week:** *Add this week's meals* (also on *This week*) puts the ingredients of every recipe planned in Mealie for the next 7 days on the list. A meal that's already been added isn't added again.
+- **Add the week:** *Add week* puts the ingredients of every recipe planned in Mealie for the next 7 days on the list; on *This week*, *Add … to groceries* does the same for the week you're looking at (days that haven't passed). A meal that's already been added isn't added again.
 - **Add a recipe:** *Add ingredients to groceries* on any recipe card, new idea or saved.
 - **Type an item:** "2 lb ground beef", "paper towels".
 - **Amounts add up:** the same item from several recipes becomes one line ("Garlic: 7 cloves", "Ground beef: 1½ lb", "1 cup + 2 cans"), with which recipes it's for.

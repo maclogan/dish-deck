@@ -1,4 +1,5 @@
-import type { Card, MealType, PlanDay } from "../api";
+import { useEffect, useState } from "preact/hooks";
+import { api, type Card, type MealType, type PlanDay } from "../api";
 import { Sheet } from "./Sheet";
 
 const DAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -9,6 +10,12 @@ export function dayLabel(date: string, weekday: number, today: string) {
   return `${DAY[weekday]} ${d}`;
 }
 
+/** "Today", "Thu 3": for any date, not just this week's. */
+export function dateLabel(date: string, today: string) {
+  const [y, m, d] = date.split("-").map(Number) as [number, number, number];
+  return dayLabel(date, new Date(Date.UTC(y, m - 1, d)).getUTCDay(), today);
+}
+
 export function PlanSheet(props: {
   card: Card | null;
   days: PlanDay[] | null;
@@ -17,7 +24,14 @@ export function PlanSheet(props: {
   onPick: (date: string, entryType: MealType) => void;
   onClose: () => void;
 }) {
-  const { card, days } = props;
+  const { card } = props;
+  const [week, setWeek] = useState<0 | 1>(0);
+  const [nextWeek, setNextWeek] = useState<PlanDay[] | null>(null);
+  useEffect(() => setWeek(0), [card?.key]);
+  useEffect(() => {
+    if (week === 1 && card) api.week(1).then((w) => setNextWeek(w.days)).catch(() => setNextWeek([]));
+  }, [week, card?.key]);
+  const days = week === 0 ? props.days : nextWeek;
   const suits = card?.suits?.length ? card.suits : ["lunch", "dinner"];
   // Suggest the first open slot this dish suits, preferring dinner.
   let suggested: string | null = null;
@@ -29,8 +43,16 @@ export function PlanSheet(props: {
 
   return (
     <Sheet open={!!card} title={card ? `Add "${card.title}" to…` : ""} onClose={props.onClose}>
+      <div class="segmented plan-weeks" role="tablist">
+        <button role="tab" type="button" aria-selected={week === 0} class={week === 0 ? "on" : ""} onClick={() => setWeek(0)}>
+          This week
+        </button>
+        <button role="tab" type="button" aria-selected={week === 1} class={week === 1 ? "on" : ""} onClick={() => setWeek(1)}>
+          Next week
+        </button>
+      </div>
       {!days ? (
-        <p class="muted">Loading this week…</p>
+        <p class="muted">Loading…</p>
       ) : (
         <div class="plan-grid">
           {days.map((day) => (

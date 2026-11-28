@@ -138,10 +138,10 @@ export const groceries = {
     emit();
     return res.result;
   },
-  /** Add every recipe planned for the next 7 days (needs a connection). */
-  async addWeek(): Promise<GroceryAddResult> {
+  /** Add every recipe planned for the next 7 days, or for one plan week (needs a connection). */
+  async addWeek(offset?: number): Promise<GroceryAddResult> {
     await flush();
-    const res = await api.groceries.week({ skipOnHand, ai });
+    const res = await api.groceries.week({ skipOnHand, ai, offset });
     server = res.state;
     save();
     emit();
@@ -161,17 +161,11 @@ export const groceries = {
   refresh,
 };
 
-/** "Added 6 to groceries (2 combined) · left out 3 you have" */
+/** "Added 6 to groceries · skipped 3 on hand" */
 export function addedMessage(r: GroceryAddResult): string {
-  if (r.meals === 0 && r.alreadyAdded) return "This week's meals are already on the list";
-  if (r.meals === 0) return "Nothing planned in the next 7 days";
+  if (r.meals === 0) return r.alreadyAdded ? "Already on the grocery list" : "No planned meals to add";
   const n = r.added + r.merged;
-  const parts = [
-    n ? `Added ${n} item${n === 1 ? "" : "s"} to groceries${r.merged ? ` (${r.merged} combined with what's there)` : ""}` : "Nothing new to add",
-    r.skipped.length ? `left out ${r.skipped.length} you have` : "",
-    r.alreadyAdded ? `${r.alreadyAdded} meal${r.alreadyAdded === 1 ? " was" : "s were"} already on the list` : "",
-  ];
-  return parts.filter(Boolean).join(" · ");
+  return [n ? `Added ${n} to groceries` : "Nothing new to add", r.skipped.length ? `skipped ${r.skipped.length} on hand` : ""].filter(Boolean).join(" · ");
 }
 
 /** The list for a component, kept fresh while it's on screen (pass poll = false to only listen). */

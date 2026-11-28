@@ -726,8 +726,9 @@ export class Service {
 
   // ------------------------------------------------------------------ week planning
 
-  private dates() {
-    return planDates(this.config.timezone, this.config.planStart, this.now());
+  /** The 7 plan dates, `offset` weeks from the current plan week (1 = next week, -1 = last week). */
+  private dates(offset = 0) {
+    return planDates(this.config.timezone, this.config.planStart, this.now()).map((d) => addDays(d, offset * 7));
   }
 
   private async existingSlots(dates: string[]) {
@@ -742,8 +743,8 @@ export class Service {
     return { existing, entries };
   }
 
-  async week(): Promise<WeekResponse> {
-    const dates = this.dates();
+  async week(offset = 0): Promise<WeekResponse> {
+    const dates = this.dates(offset);
     const { existing } = await this.existingSlots(dates);
     const days: PlanDay[] = dates.map((date) => {
       const slot = (type: MealType) => {
@@ -758,10 +759,19 @@ export class Service {
     return { days };
   }
 
-  /** Recipes planned from today through the next 6 days, with their ingredient lines (for the grocery list). */
-  async plannedMeals(): Promise<{ ref: string; date: string; title: string; lines: string[] }[]> {
+  /**
+   * Recipes planned with their ingredient lines (for the grocery list): from today through the next 6 days,
+   * or the days of one plan week (`offset` weeks away) that haven't passed yet.
+   */
+  async plannedMeals(offset?: number): Promise<{ ref: string; date: string; title: string; lines: string[] }[]> {
     const today = localDate(this.config.timezone, this.now());
-    const entries = (await this.mealie.mealplans(today, addDays(today, 6))).filter((e) => e.recipeId ?? e.recipe?.id);
+    let [from, to] = [today, addDays(today, 6)];
+    if (offset !== undefined) {
+      const dates = this.dates(offset);
+      [from, to] = [dates[0]! < today ? today : dates[0]!, dates[dates.length - 1]!];
+      if (to < from) return [];
+    }
+    const entries = (await this.mealie.mealplans(from, to)).filter((e) => e.recipeId ?? e.recipe?.id);
     if (!entries.length) return [];
     const byId = new Map((await this.recipeDetails()).map((r) => [r.id, r]));
     return entries.flatMap((e) => {
@@ -773,7 +783,7 @@ export class Service {
   }
 
   async generate(req: GenerateRequest): Promise<WeekResponse> {
-    const dates = this.dates();
+    const dates = this.dates(req.offset ?? 0);
     const [details, { existing }, history, onHand] = await Promise.all([
       this.recipeDetails(),
       this.existingSlots(dates),

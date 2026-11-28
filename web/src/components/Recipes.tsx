@@ -19,7 +19,7 @@ import { OnHandBadge, RecipeImage } from "./CardFace";
 import { MultiPills } from "./ChipRow";
 import type { Action } from "./Deck";
 import { DetailSheet } from "./DetailSheet";
-import { PlanSheet, dayLabel } from "./PlanSheet";
+import { PlanSheet, dateLabel } from "./PlanSheet";
 
 type Sort = "name" | "newest" | "oldest" | "quickest" | "rating" | "onhand";
 
@@ -183,8 +183,7 @@ export function Recipes(props: {
     setSaving(true);
     try {
       const res = await api.save({ card: planCard, target: "plan", plan: { date, entryType } });
-      const day = props.days?.find((d) => d.date === date);
-      props.notify(`Added to ${day ? dayLabel(date, day.weekday, props.today) : date} ${entryType}`, res.recipeUrl);
+      props.notify(`Added to ${dateLabel(date, props.today)} ${entryType}`, res.recipeUrl);
       setPlanCard(null);
       props.refreshWeek();
     } catch (e) {

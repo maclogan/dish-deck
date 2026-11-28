@@ -579,19 +579,19 @@ main.wide .segmented { max-width: 420px; }
 .grocery-item:first-child { border-top: 0; }
 .grocery-hit {
   flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left;
-  border: 0; background: none; color: inherit; font: inherit; padding: 11px 4px 11px 0; min-height: 52px; cursor: pointer;
+  border: 0; background: none; color: inherit; font: inherit; padding: 8px 4px 8px 0; min-height: 46px; cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 .grocery-check {
-  width: 26px; height: 26px; flex: none; border-radius: 50%; border: 2px solid var(--line);
+  width: 24px; height: 24px; flex: none; border-radius: 50%; border: 2px solid var(--line);
   display: grid; place-items: center; color: #fff; transition: background .15s, border-color .15s;
 }
 .grocery-hit:active .grocery-check { border-color: var(--sage); }
 .grocery-item.done .grocery-check { background: var(--sage); border-color: var(--sage); }
 .grocery-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .grocery-line { display: flex; align-items: baseline; gap: 10px; justify-content: space-between; }
-.grocery-name { font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
-.grocery-amount { font-size: 15px; color: var(--ink-2); font-weight: 600; white-space: nowrap; flex: none; }
+.grocery-name { flex: 1; min-width: 0; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.grocery-amount { font-size: 14px; color: var(--ink-2); font-weight: 600; white-space: nowrap; flex: none; }
 .grocery-extra { font-size: 13px; color: var(--ink-2); margin-top: 2px; overflow-wrap: anywhere; }
 .grocery-item.done .grocery-name, .grocery-item.done .grocery-amount { text-decoration: line-through; color: var(--ink-2); font-weight: 500; }
 .grocery-more { flex: none; width: 40px; height: 44px; display: grid; place-items: center; border: 0; background: none; color: var(--ink-2); border-radius: 10px; }
@@ -641,3 +641,29 @@ main.wide .segmented { max-width: 420px; }
 .add-ingredients summary, .add-more summary { cursor: pointer; font-weight: 600; color: var(--ink-2); font-size: 14px; }
 .add-ingredients ul { margin: 6px 0 0; padding-left: 20px; font-size: 14px; }
 .add-more[open] { display: flex; flex-direction: column; gap: 10px; }
+
+/* ---------- week navigation */
+.week-nav { display: flex; align-items: center; gap: 10px; }
+.week-nav-title { flex: 1; text-align: center; min-width: 0; }
+.week-nav-title h2 { font-size: 22px; }
+.week-nav-title span { display: block; font-size: 13px; font-weight: 600; color: var(--ink-2); min-height: 1.2em; }
+.week-nav .icon-btn { width: 44px; height: 44px; }
+.week-nav .icon-btn:disabled { opacity: .35; }
+.week-back { align-self: center; font-size: 14px; }
+.week-head:empty { display: none; }
+
+/* ---------- deck button labels */
+.deck-action { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 72px; }
+.deck-action .round-btn { margin-bottom: 4px; }
+.deck-label { font-size: 13px; font-weight: 700; color: var(--ink); }
+.deck-gesture { font-size: 11px; font-weight: 600; color: var(--ink-2); }
+.deck-actions { gap: 14px; }
+
+.grocery-head { display: flex; align-items: center; gap: 8px; }
+.grocery-head h2 { flex: 1; font-size: 22px; }
+.grocery-count { font-family: var(--sans); font-size: 14px; font-weight: 700; color: var(--ink-2); margin-left: 4px; }
+.btn.small { padding: 8px 12px; font-size: 14px; border-radius: 12px; }
+.grocery-aisle { padding: 6px 4px 2px 12px; }
+.grocery-aisle h3 { padding-bottom: 0; }
+.grocery-more { width: 36px; height: 40px; }
+.h4-note { font-family: var(--sans); font-size: 12px; font-weight: 600; color: var(--ink-2); margin-left: 6px; letter-spacing: 0; }

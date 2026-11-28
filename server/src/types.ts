@@ -203,6 +203,8 @@ export interface WeekResponse {
 
 export interface GenerateRequest {
   replaceExisting: boolean;
+  /** Which week: 0 = the current plan week, 1 = next week, ... */
+  offset?: number;
   /** Slots to keep as-is, keyed "YYYY-MM-DD|lunch" or "YYYY-MM-DD|dinner". */
   locked?: Record<string, Proposal>;
 }

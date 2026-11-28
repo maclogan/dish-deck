@@ -99,7 +99,7 @@ export const api = {
   recipes: () => call<BookResponse>("GET", "/api/recipes"),
   previewRecipe: (url: string) => call<ImportPreviewResponse>("POST", "/api/recipes/preview", { url }),
   addRecipe: (req: AddRecipeRequest) => call<SaveResponse>("POST", "/api/recipes/add", req),
-  week: () => call<WeekResponse>("GET", "/api/week"),
+  week: (offset = 0) => call<WeekResponse>("GET", `/api/week${offset ? `?offset=${offset}` : ""}`),
   generate: (req: GenerateRequest) => call<WeekResponse>("POST", "/api/plan/generate", req),
   apply: (req: ApplyRequest) => call<{ created: number; removed: number; skipped: number }>("POST", "/api/plan/apply", req),
   groceries: {
@@ -108,7 +108,7 @@ export const api = {
     ops: (ops: GroceryOp[], ai: boolean) => call<GroceryState>("POST", "/api/groceries/ops", { ops, ai }),
     lines: (req: { title?: string; lines: string[]; skipOnHand: boolean; ai: boolean }) =>
       call<GroceryAddResponse>("POST", "/api/groceries/lines", req),
-    week: (req: { skipOnHand: boolean; ai: boolean }) => call<GroceryAddResponse>("POST", "/api/groceries/week", req),
+    week: (req: { skipOnHand: boolean; ai: boolean; offset?: number }) => call<GroceryAddResponse>("POST", "/api/groceries/week", req),
   },
   dining: {
     search: (req: DiningSearchRequest) => call<DiningSearchResponse>("POST", "/api/dining/search", req),
