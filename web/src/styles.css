@@ -315,6 +315,8 @@ button.ai-on { border: 0; cursor: pointer; transition: color .15s, background .1
 }
 .week-actions .btn.ghost { background: var(--surface); }
 .week-actions .btn { flex: 1; white-space: nowrap; padding-left: 10px; padding-right: 10px; }
+.week-actions { flex-wrap: wrap; }
+.week-actions .btn.wide { flex-basis: 100%; }
 
 /* ---------- toast */
 .toast {
@@ -551,3 +553,66 @@ main.wide .segmented { max-width: 420px; }
 .never-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .never-list li > div { display: flex; flex-direction: column; min-width: 0; }
 @media (prefers-reduced-motion: reduce) { .place-card { transition: none !important; } }
+
+/* ---------- groceries */
+.small-note { font-size: 13px; color: var(--ink-2); margin: 4px 0 0; }
+.groceries { display: flex; flex-direction: column; gap: 10px; padding-top: 4px; }
+.grocery-count { font-family: var(--sans); font-size: 13px; font-weight: 600; color: var(--ink-2); margin-left: 6px; letter-spacing: 0; }
+.grocery-offline { margin: 0; padding: 8px 12px; border-radius: 12px; background: var(--warn-bg); color: var(--warn-ink); font-size: 13px; font-weight: 600; }
+.grocery-add { display: flex; gap: 8px; }
+.grocery-add input {
+  flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 12px 14px; border-radius: 14px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+}
+.grocery-add input:focus { outline: 2px solid color-mix(in srgb, var(--tomato) 60%, transparent); outline-offset: 1px; }
+.grocery-add .icon-btn.add { width: 48px; height: auto; background: var(--tomato); border-color: var(--tomato); color: var(--tomato-ink); border-radius: 14px; }
+.grocery-add .icon-btn.add:disabled { opacity: .45; }
+.grocery-aisle { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 8px 4px 4px 12px; }
+.grocery-aisle h3 {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+  font-family: var(--sans); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--sage);
+  padding: 2px 8px 4px 0;
+}
+.grocery-aisle h3 span { color: var(--ink-2); font-weight: 600; margin-left: 4px; }
+.grocery-aisle ul { list-style: none; margin: 0; padding: 0; }
+.grocery-item { display: flex; align-items: center; border-top: 1px solid var(--line); }
+.grocery-item:first-child { border-top: 0; }
+.grocery-hit {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left;
+  border: 0; background: none; color: inherit; font: inherit; padding: 11px 4px 11px 0; min-height: 52px; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.grocery-check {
+  width: 26px; height: 26px; flex: none; border-radius: 50%; border: 2px solid var(--line);
+  display: grid; place-items: center; color: #fff; transition: background .15s, border-color .15s;
+}
+.grocery-hit:active .grocery-check { border-color: var(--sage); }
+.grocery-item.done .grocery-check { background: var(--sage); border-color: var(--sage); }
+.grocery-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.grocery-line { display: flex; align-items: baseline; gap: 10px; justify-content: space-between; }
+.grocery-name { font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
+.grocery-amount { font-size: 15px; color: var(--ink-2); font-weight: 600; white-space: nowrap; flex: none; }
+.grocery-extra { font-size: 13px; color: var(--ink-2); margin-top: 2px; overflow-wrap: anywhere; }
+.grocery-item.done .grocery-name, .grocery-item.done .grocery-amount { text-decoration: line-through; color: var(--ink-2); font-weight: 500; }
+.grocery-more { flex: none; width: 40px; height: 44px; display: grid; place-items: center; border: 0; background: none; color: var(--ink-2); border-radius: 10px; }
+.grocery-aisle.cart { background: transparent; border-style: dashed; }
+.grocery-aisle.cart h3 { color: var(--ink-2); }
+.link-btn.plain { color: inherit; text-decoration: none; font: inherit; text-transform: inherit; letter-spacing: inherit; }
+.grocery-aisle.cart h3 .link-btn:not(.plain) { font-size: 13px; text-transform: none; letter-spacing: 0; }
+.grocery-done { text-align: center; color: var(--good-ink); font-weight: 600; margin: 4px 0; }
+.grocery-edit, .grocery-menu { display: flex; flex-direction: column; gap: 12px; padding-bottom: 8px; }
+.grocery-edit label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.grocery-edit input {
+  font: inherit; font-size: 16px; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+}
+.grocery-edit h4, .grocery-menu h4 { font-size: 17px; margin-top: 6px; }
+.grocery-edit .small-note, .grocery-menu .small-note { margin-top: -6px; }
+.chip-btn { border: 1px solid transparent; font: inherit; font-size: 13px; padding: 7px 12px; cursor: pointer; }
+.chip-btn.on { background: var(--sage); color: #fff; }
+.grocery-menu-actions { display: flex; flex-direction: column; gap: 8px; }
+.aisle-order { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.aisle-order li { display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.aisle-order li span { flex: 1; font-weight: 600; }
+.aisle-order .icon-btn:disabled { opacity: .35; }
+.add-groceries { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin: 4px 0 6px; }
+.add-groceries .btn { padding: 9px 14px; }

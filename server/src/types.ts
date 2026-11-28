@@ -201,3 +201,52 @@ export interface AppConfigResponse {
   /** The "Eat out" tab (enabled when GOOGLE_MAPS_API_KEY is set). */
   dining: DiningConfig;
 }
+
+// ------------------------------------------------------------------ grocery list
+
+export interface GroceryItem {
+  id: string;
+  name: string;
+  /** All the amounts added up, e.g. "1½ lb" or "2 cans + 1 cup". */
+  amount?: string;
+  /** Extras like "14 oz" or "to taste". */
+  note?: string;
+  /** Recipes it's for. */
+  sources: string[];
+  aisle: string;
+  checked: boolean;
+  addedAt: number;
+  checkedAt?: number;
+}
+
+export interface GroceryState {
+  rev: number;
+  /** Aisles in the household's store order. */
+  aisles: string[];
+  items: GroceryItem[];
+}
+
+export type GroceryOp = { id: string } & (
+  | { type: "add"; text: string; aisle?: string; item?: string }
+  | { type: "check"; item: string; checked: boolean }
+  | { type: "move"; item: string; aisle: string }
+  | { type: "edit"; item: string; name: string; amount?: string }
+  | { type: "remove"; item: string }
+  | { type: "clear"; which: "checked" | "all" }
+  | { type: "order"; aisles: string[] }
+);
+
+export interface GroceryAddResult {
+  added: number;
+  merged: number;
+  /** Names left off because they're staples or already on hand. */
+  skipped: string[];
+  /** Adding the week: how many planned meals were added, and how many were already on the list. */
+  meals?: number;
+  alreadyAdded?: number;
+}
+
+export interface GroceryAddResponse {
+  result: GroceryAddResult;
+  state: GroceryState;
+}

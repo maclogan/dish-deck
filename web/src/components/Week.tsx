@@ -1,6 +1,7 @@
 import { useState } from "preact/hooks";
 import { api, type MealType, type PlanDay, type Proposal } from "../api";
-import { IconCheck, IconRefresh, IconShuffle } from "../icons";
+import { addedMessage, groceries } from "../groceries";
+import { IconCart, IconCheck, IconRefresh, IconShuffle } from "../icons";
 import { dayLabel } from "./PlanSheet";
 
 const BADGE: Record<Proposal["kind"], string> = {
@@ -134,9 +135,18 @@ export function Week(props: {
             </button>
           </>
         ) : (
-          <button class="btn primary wide" disabled={busy || !props.days} onClick={randomize}>
-            <IconShuffle size={18} /> {busy ? "Planning…" : "Randomize lunches & dinners"}
-          </button>
+          <>
+            <button class="btn primary wide" disabled={busy || !props.days} onClick={randomize}>
+              <IconShuffle size={18} /> {busy ? "Working…" : "Randomize lunches & dinners"}
+            </button>
+            <button
+              class="btn wide"
+              disabled={busy || !props.days}
+              onClick={() => run(async () => props.notify(addedMessage(await groceries.addWeek())))}
+            >
+              <IconCart size={18} /> Add the next 7 days to groceries
+            </button>
+          </>
         )}
       </div>
       {preview && <p class="hint">Fills open slots from your saved recipes: leftovers become next-day lunches, proteins rotate, recent meals are avoided.</p>}

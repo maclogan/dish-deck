@@ -107,6 +107,10 @@ const iso = (d: Date) => d.toISOString().slice(0, 10);
 const plus = (n: number) => iso(new Date(today.getTime() + n * 86400000));
 plans.push({ id: nextPlan++, date: plus(1), entryType: "dinner", title: "", text: "", recipeId: recipes[1]!.id });
 plans.push({ id: nextPlan++, date: plus(-1), entryType: "dinner", title: "", text: "", recipeId: recipes[0]!.id });
+// A few more this week, so "Add this week's meals" to groceries has something to combine.
+plans.push({ id: nextPlan++, date: plus(2), entryType: "dinner", title: "", text: "", recipeId: recipes[7]!.id });
+plans.push({ id: nextPlan++, date: plus(3), entryType: "dinner", title: "", text: "", recipeId: recipes[4]!.id });
+plans.push({ id: nextPlan++, date: plus(4), entryType: "dinner", title: "", text: "", recipeId: recipes[6]!.id });
 
 const withRecipe = (p: Plan) => ({ ...p, recipe: recipes.find((r) => r.id === p.recipeId) ?? null });
 

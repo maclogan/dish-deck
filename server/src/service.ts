@@ -49,7 +49,7 @@ import type {
   SaveResponse,
   WeekResponse,
 } from "./types.js";
-import { addDays, mapLimit, normalize, parseMinutes, planDates, shuffle, slugify, toIsoDuration, withTimeout } from "./util.js";
+import { addDays, localDate, mapLimit, normalize, parseMinutes, planDates, shuffle, slugify, toIsoDuration, withTimeout } from "./util.js";
 import type { PhotoFinder, PhotoQuery } from "./sources/photos.js";
 
 export interface Deps {
@@ -707,6 +707,20 @@ export class Service {
       return { date, weekday: wd, busy: this.config.busyDays.includes(wd), lunch: slot("lunch"), dinner: slot("dinner") };
     });
     return { days };
+  }
+
+  /** Recipes planned from today through the next 6 days, with their ingredient lines (for the grocery list). */
+  async plannedMeals(): Promise<{ ref: string; date: string; title: string; lines: string[] }[]> {
+    const today = localDate(this.config.timezone, this.now());
+    const entries = (await this.mealie.mealplans(today, addDays(today, 6))).filter((e) => e.recipeId ?? e.recipe?.id);
+    if (!entries.length) return [];
+    const byId = new Map((await this.recipeDetails()).map((r) => [r.id, r]));
+    return entries.flatMap((e) => {
+      const id = (e.recipeId ?? e.recipe?.id)!;
+      const r = byId.get(id);
+      if (!r) return [];
+      return [{ ref: `${e.date}|${e.entryType}|${id}`, date: e.date, title: r.name, lines: (r.recipeIngredient ?? []).map(ingredientText).filter(Boolean) }];
+    });
   }
 
   async generate(req: GenerateRequest): Promise<WeekResponse> {

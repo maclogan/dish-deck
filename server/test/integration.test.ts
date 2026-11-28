@@ -680,3 +680,70 @@ describe("real recipes from trusted sites", () => {
     expect(store.excludedKeys().has(card.key)).toBe(true);
   });
 });
+
+describe("groceries", () => {
+  const groceryApp = (extra: Partial<Config> = {}) => {
+    const s = setup();
+    const app = buildApp({ ...config, ...extra }, { service: s.service, store: new Store(":memory:"), dining: null });
+    return { ...s, app };
+  };
+
+  it("adds a recipe's lines, leaving out staples and what Mealie says is on hand", async () => {
+    const { app } = groceryApp();
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/groceries/lines",
+      payload: { title: "Chicken Tikka Masala", lines: ["2 lb chicken thighs", "1 cup yogurt", "1 tsp salt", "2 tbsp gochujang"] },
+    });
+    expect(res.statusCode).toBe(200);
+    const { result, state } = res.json();
+    expect(result).toMatchObject({ added: 2, merged: 0 });
+    expect(result.skipped).toEqual(expect.arrayContaining(["Chicken thighs", "Salt"]));
+    expect(state.items.map((i: { name: string; aisle: string }) => [i.name, i.aisle])).toEqual([
+      ["Yogurt", "Dairy & Eggs"],
+      ["Gochujang", "International"],
+    ]);
+
+    const same = await app.inject({ method: "GET", url: `/api/groceries?rev=${state.rev}` });
+    expect(same.json()).toEqual({ rev: state.rev, unchanged: true });
+  });
+
+  it("adds everything planned for the next 7 days, once", async () => {
+    const { app, plans, recipes } = groceryApp();
+    const tacos = recipes.find((r) => r.name === "Beef Tacos")!;
+    const curry = recipes.find((r) => r.name === "Lentil Curry")!;
+    plans.push(
+      { id: 90, date: "2026-11-19", entryType: "dinner", recipeId: tacos.id },
+      { id: 91, date: "2026-11-21", entryType: "dinner", recipeId: curry.id },
+      { id: 92, date: "2026-11-22", entryType: "lunch", title: "Leftovers" },
+      { id: 93, date: "2026-12-30", entryType: "dinner", recipeId: curry.id },
+    );
+    const first = (await app.inject({ method: "POST", url: "/api/groceries/week", payload: {} })).json();
+    expect(first.result).toMatchObject({ meals: 2, alreadyAdded: 0, added: 3 });
+    expect(first.state.items.find((i: { name: string }) => i.name === "Ground beef").sources).toEqual(["Beef Tacos"]);
+
+    const again = (await app.inject({ method: "POST", url: "/api/groceries/week", payload: {} })).json();
+    expect(again.result).toMatchObject({ meals: 0, alreadyAdded: 2, added: 0 });
+  });
+
+  it("applies queued changes from a phone once", async () => {
+    const { app } = groceryApp();
+    const ops = [
+      { id: "op-1", type: "add", text: "2 lemons", item: "phone-item-1" },
+      { id: "op-2", type: "check", item: "phone-item-1", checked: true },
+    ];
+    const first = (await app.inject({ method: "POST", url: "/api/groceries/ops", payload: { ops } })).json();
+    expect(first.items).toMatchObject([{ id: "phone-item-1", name: "Lemons", amount: "2", checked: true, aisle: "Produce" }]);
+    const again = (await app.inject({ method: "POST", url: "/api/groceries/ops", payload: { ops } })).json();
+    expect(again.rev).toBe(first.rev);
+    const bad = await app.inject({ method: "POST", url: "/api/groceries/ops", payload: { ops: [{ id: "x", type: "explode" }] } });
+    expect(bad.statusCode).toBe(400);
+  });
+
+  it("is household-only", async () => {
+    const { app } = groceryApp({ appPasscode: "secret" });
+    expect((await app.inject({ method: "GET", url: "/api/groceries" })).statusCode).toBe(401);
+    const ok = await app.inject({ method: "GET", url: "/api/groceries", headers: { "x-app-passcode": "secret" } });
+    expect(ok.json()).toMatchObject({ items: [], aisles: expect.arrayContaining(["Produce"]) });
+  });
+});
