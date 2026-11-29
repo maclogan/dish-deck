@@ -23,6 +23,11 @@ export interface Config {
   pexelsApiKey?: string;
   /** Folder for the SQLite cache and household history (a persistent volume in production). */
   dataDir?: string;
+  /** Home Assistant, for the "Show in kitchen" button (both set, or the button is hidden). */
+  homeAssistantUrl?: string;
+  homeAssistantToken?: string;
+  /** How long "Show in kitchen" keeps the Nest Hub on the recipe before it goes back to photos. */
+  kitchenDisplayMinutes: number;
   /** Extra trusted recipe sites, "Chinese: a.com, b.com; Korean: c.com". */
   recipeSites?: string;
   /** Optional self-hosted SearXNG, for dishes the trusted sites' indexes don't have. */
@@ -161,6 +166,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     if (/\s/.test(get(name) ?? "")) problems.push(`${name} contains spaces or line breaks; paste it again as one line`);
   }
 
+  const haUrl = get("HOME_ASSISTANT_URL")?.replace(/\/+$/, "");
+  const haToken = get("HOME_ASSISTANT_TOKEN");
+  if (!!haUrl !== !!haToken) problems.push("Set both HOME_ASSISTANT_URL and HOME_ASSISTANT_TOKEN for the kitchen display button, or neither");
+  if (haUrl && !/^https?:\/\/[^\s]+$/.test(haUrl)) problems.push("HOME_ASSISTANT_URL must look like http://192.168.1.20:8123");
+  if (/\s/.test(haToken ?? "")) problems.push("HOME_ASSISTANT_TOKEN contains spaces or line breaks; paste it again as one line");
+  const kitchenMinutes = Number(get("KITCHEN_DISPLAY_MINUTES") ?? 45);
+  if (!Number.isInteger(kitchenMinutes) || kitchenMinutes < 5 || kitchenMinutes > 240) problems.push("KITCHEN_DISPLAY_MINUTES must be a whole number from 5 to 240");
+
   if (problems.length) {
     throw new ConfigError(`Configuration problems:\n  - ${problems.join("\n  - ")}\nSee example.env for every setting.`);
   }
@@ -177,6 +190,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     wikipediaApiUrl: get("WIKIPEDIA_API_URL") ?? "https://en.wikipedia.org/w/api.php",
     pexelsApiKey: get("PEXELS_API_KEY"),
     dataDir: get("DATA_DIR"),
+    homeAssistantUrl: haUrl,
+    homeAssistantToken: haToken,
+    kitchenDisplayMinutes: kitchenMinutes,
     recipeSites: get("RECIPE_SITES"),
     searxngUrl: get("SEARXNG_URL")?.replace(/\/+$/, ""),
     prefetchSecondsPerSite: prefetch,

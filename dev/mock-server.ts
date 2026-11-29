@@ -152,6 +152,31 @@ app.post<{ Body: { data: string } }>("/api/recipes/create/html-or-json", async (
   recipes.push(r);
   return reply.code(201).send(JSON.stringify(r.slug));
 });
+// A pretend Home Assistant (for "Show in kitchen"): the kitchen display package's helpers and scripts.
+const ha: Record<string, { state: string; attributes: Record<string, unknown> }> = {
+  "input_boolean.kitchen_display_on": { state: "off", attributes: {} },
+  "input_text.kitchen_display_recipe": { state: "", attributes: {} },
+  "timer.kitchen_display": { state: "idle", attributes: {} },
+};
+app.get<{ Params: { id: string } }>("/api/states/:id", async (req, reply) => {
+  const s = ha[req.params.id];
+  return s ? { entity_id: req.params.id, ...s } : reply.code(404).send({ message: "Entity not found." });
+});
+app.post<{ Body: { entity_id: string; variables?: { recipe?: string; minutes?: number } } }>("/api/services/script/turn_on", async (req) => {
+  if (req.body.entity_id === "script.kitchen_display_show") {
+    ha["input_boolean.kitchen_display_on"]!.state = "on";
+    ha["input_text.kitchen_display_recipe"]!.state = req.body.variables?.recipe ?? "";
+    const finishes = new Date(Date.now() + (req.body.variables?.minutes ?? 45) * 60_000).toISOString();
+    ha["timer.kitchen_display"] = { state: "active", attributes: { finishes_at: finishes } };
+  } else if (req.body.entity_id === "script.kitchen_display_hide") {
+    ha["input_boolean.kitchen_display_on"]!.state = "off";
+    ha["input_text.kitchen_display_recipe"]!.state = "";
+    ha["timer.kitchen_display"] = { state: "idle", attributes: {} };
+  }
+  app.log.info({ service: req.body }, "home assistant script");
+  return [];
+});
+
 // Mealie's scraper: any link with "recipe" in it has a recipe (for "Add a recipe" from a link).
 app.post<{ Body: { url: string } }>("/api/recipes/test-scrape-url", async (req, reply) => {
   if (!/recipe/i.test(req.body.url)) return reply.code(400).send({ detail: "No recipe found" });

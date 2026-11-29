@@ -226,6 +226,8 @@ export interface ApplyRequest {
 
 export interface AppConfigResponse {
   aiEnabled: boolean;
+  /** "Show in kitchen" is available (Home Assistant is set up). */
+  kitchenDisplay: boolean;
   /** True when the passcode screen should show (nobody is signed in yet, and a passcode is set). */
   passcodeRequired: boolean;
   /** household: everything. guest: the Eat out tab only. none: not signed in. */
@@ -291,4 +293,15 @@ export interface GroceryAddResult {
 export interface GroceryAddResponse {
   result: GroceryAddResult;
   state: GroceryState;
+}
+
+// ------------------------------------------------------------------ kitchen display (Home Assistant)
+
+export interface KitchenStatus {
+  /** The Nest Hub is showing the kitchen display on request. */
+  showing: boolean;
+  /** The Mealie slug of the recipe it's showing (empty = the planned meal). */
+  recipe?: string;
+  /** When it goes back to photos (ISO time), if known. */
+  until?: string;
 }
