@@ -53,6 +53,8 @@ export function AddRecipe(props: {
   open: boolean;
   /** A link shared to the app (Android share sheet). */
   sharedUrl?: string;
+  /** Also plan it for this slot (from This week), replacing what's there. */
+  plan?: { date: string; entryType: MealType; label: string };
   onClose: () => void;
   onSaved: (res: SaveResponse, title: string) => void;
   /** Open a recipe that's already saved. */
@@ -76,13 +78,16 @@ export function AddRecipe(props: {
     setError(null);
     setBusy(false);
     setPreview(null);
-    setMeals(["dinner"]);
+    setMeals([props.plan?.entryType ?? "dinner"]);
     if (props.sharedUrl) {
       setMode("link");
       setUrl(props.sharedUrl);
       void find(props.sharedUrl);
     }
   }, [props.open, props.sharedUrl]);
+
+  const planFor = () => (props.plan ? { date: props.plan.date, entryType: props.plan.entryType } : undefined);
+  const saveLabel = props.plan ? `Save for ${props.plan.label}` : "Save to our recipes";
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -108,7 +113,7 @@ export function AddRecipe(props: {
     run(async () => {
       if (!preview) return;
       const card: Card = { ...preview.card, title: title.trim() || preview.card.title };
-      props.onSaved(await api.addRecipe({ card, suits: suitsFor(meals) }), card.title);
+      props.onSaved(await api.addRecipe({ card, suits: suitsFor(meals), plan: planFor() }), card.title);
     });
 
   const ingredients = toLines(form.ingredients);
@@ -130,6 +135,7 @@ export function AddRecipe(props: {
           sourceUrl: form.source.trim() || undefined,
         },
         suits: suitsFor(meals),
+        plan: planFor(),
       });
       setForm({ title: "", ingredients: "", steps: "", servings: "", minutes: "", image: "", source: "" });
       props.onSaved(res, form.title.trim());
@@ -137,7 +143,7 @@ export function AddRecipe(props: {
   };
 
   return (
-    <Sheet open={props.open} title="Add a recipe" onClose={props.onClose}>
+    <Sheet open={props.open} title={props.plan ? `New recipe for ${props.plan.label}` : "Add a recipe"} onClose={props.onClose}>
       <div class="add-recipe">
         <div class="segmented" role="tablist">
           <button role="tab" type="button" aria-selected={mode === "link"} class={mode === "link" ? "on" : ""} onClick={() => { setMode("link"); setError(null); }}>
@@ -216,8 +222,8 @@ export function AddRecipe(props: {
                   </ul>
                 </details>
                 <MealPicker value={meals} onChange={setMeals} />
-                <button type="button" class="btn primary wide" disabled={busy || !!preview.existing} onClick={saveLink}>
-                  <IconBook size={18} /> {busy ? "Saving…" : "Save to our recipes"}
+                <button type="button" class="btn primary wide" disabled={busy || (!!preview.existing && !props.plan)} onClick={saveLink}>
+                  <IconBook size={18} /> {busy ? "Saving…" : saveLabel}
                 </button>
                 {preview.card.sourceUrl && (
                   <a class="link" href={preview.card.sourceUrl} target="_blank" rel="noreferrer">
@@ -264,7 +270,7 @@ export function AddRecipe(props: {
               </label>
             </details>
             <button class="btn primary wide" type="submit" disabled={busy || !canType}>
-              <IconBook size={18} /> {busy ? "Saving…" : "Save to our recipes"}
+              <IconBook size={18} /> {busy ? "Saving…" : saveLabel}
             </button>
           </form>
         )}

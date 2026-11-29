@@ -14,6 +14,7 @@ import type {
   DeckResponse,
   GenerateRequest,
   GroceryAddResponse,
+  SlotRequest,
   KitchenStatus,
   AddRecipeRequest,
   ImportPreviewResponse,
@@ -101,6 +102,7 @@ export const api = {
   previewRecipe: (url: string) => call<ImportPreviewResponse>("POST", "/api/recipes/preview", { url }),
   addRecipe: (req: AddRecipeRequest) => call<SaveResponse>("POST", "/api/recipes/add", req),
   week: (offset = 0) => call<WeekResponse>("GET", `/api/week${offset ? `?offset=${offset}` : ""}`),
+  setSlot: (req: SlotRequest) => call<{ removed: number; created: boolean }>("POST", "/api/plan/slot", req),
   generate: (req: GenerateRequest) => call<WeekResponse>("POST", "/api/plan/generate", req),
   apply: (req: ApplyRequest) => call<{ created: number; removed: number; skipped: number }>("POST", "/api/plan/apply", req),
   kitchen: {

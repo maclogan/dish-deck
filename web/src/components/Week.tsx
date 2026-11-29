@@ -3,7 +3,9 @@ import { api, type MealType, type PlanDay, type Proposal } from "../api";
 import { addedMessage, groceries } from "../groceries";
 import { kitchen, untilText, useKitchen } from "../kitchen";
 import { IconCart, IconCheck, IconImage, IconLeft, IconMonitor, IconRefresh, IconRight, IconShuffle } from "../icons";
+import { AddRecipe } from "./AddRecipe";
 import { dayLabel } from "./PlanSheet";
+import { SlotSheet, type SlotTarget } from "./SlotSheet";
 
 /** How far back and ahead the week arrows go. */
 const MIN_OFFSET = -8;
@@ -33,16 +35,30 @@ const BADGE: Record<Proposal["kind"], string> = {
   empty: "Open",
 };
 
-function SlotRow(props: { type: MealType; slot: Proposal; preview: boolean; busy: boolean; onReroll?: () => void }) {
+function SlotRow(props: { type: MealType; slot: Proposal; preview: boolean; busy: boolean; onReroll?: () => void; onOpen?: () => void }) {
   const { slot } = props;
   const canReroll = props.preview && (slot.kind === "recipe" || slot.kind === "leftovers");
-  return (
-    <div class={`week-slot kind-${slot.kind}`}>
+  const note = slot.kind === "existing" && !slot.recipeId;
+  const label = (
+    <>
       <div class="slot-type">{props.type === "lunch" ? "Lunch" : "Dinner"}</div>
       <div class="slot-main">
-        <div class="slot-name">{slot.kind === "empty" ? "Nothing planned" : slot.name}</div>
+        <div class={`slot-name ${note ? "note" : ""}`}>{slot.kind === "empty" ? (props.onOpen ? "Add something" : "Nothing planned") : slot.name}</div>
         {props.preview && slot.reasons.length > 0 && <div class="slot-reasons">{slot.reasons.join(" · ")}</div>}
       </div>
+    </>
+  );
+  if (props.onOpen && !props.preview) {
+    return (
+      <button type="button" class={`week-slot kind-${slot.kind} tappable`} disabled={props.busy} onClick={props.onOpen}>
+        {label}
+        <IconRight size={18} class="slot-go" />
+      </button>
+    );
+  }
+  return (
+    <div class={`week-slot kind-${slot.kind}`}>
+      {label}
       {props.preview && <span class={`badge badge-${slot.kind}`}>{BADGE[slot.kind]}</span>}
       {canReroll && (
         <button class="icon-btn" aria-label="Pick something else" disabled={props.busy} onClick={props.onReroll}>
@@ -76,6 +92,16 @@ export function Week(props: {
     setPreview(null);
     if (offset !== 0) void loadOther(offset);
   }, [offset]);
+
+  // Tap a slot: pick a saved recipe, add a new one, or write a note.
+  const [slotFor, setSlotFor] = useState<SlotTarget | null>(null);
+  const [newFor, setNewFor] = useState<SlotTarget | null>(null);
+  const slotDone = (message: string) => {
+    setSlotFor(null);
+    setNewFor(null);
+    props.notify(message);
+    refresh();
+  };
 
   const { enabled: kitchenOn, status: kitchenNow } = useKitchen();
   const toggleKitchen = () =>
@@ -192,8 +218,16 @@ export function Week(props: {
             <strong>{dayLabel(day.date, day.weekday, props.today)}</strong>
             {day.busy && <span class="tiny">busy day</span>}
           </header>
-          <SlotRow type="lunch" slot={day.lunch} preview={!!preview} busy={busy} onReroll={() => reroll(day.date, "lunch")} />
-          <SlotRow type="dinner" slot={day.dinner} preview={!!preview} busy={busy} onReroll={() => reroll(day.date, "dinner")} />
+          {(["lunch", "dinner"] as const).map((type) => (
+            <SlotRow
+              type={type}
+              slot={day[type]}
+              preview={!!preview}
+              busy={busy}
+              onReroll={() => reroll(day.date, type)}
+              onOpen={() => setSlotFor({ date: day.date, type, dayLabel: dayLabel(day.date, day.weekday, props.today), current: day[type] })}
+            />
+          ))}
         </section>
       ))}
 
@@ -224,6 +258,21 @@ export function Week(props: {
         )}
       </div>
       {preview && <p class="hint">Fills open slots from your saved recipes: leftovers become next-day lunches, proteins rotate, recent meals are avoided.</p>}
+      <SlotSheet
+        target={slotFor}
+        onClose={() => setSlotFor(null)}
+        onDone={slotDone}
+        onNewRecipe={(t) => {
+          setSlotFor(null);
+          setNewFor(t);
+        }}
+      />
+      <AddRecipe
+        open={!!newFor}
+        plan={newFor ? { date: newFor.date, entryType: newFor.type, label: `${newFor.dayLabel} ${newFor.type}` } : undefined}
+        onClose={() => setNewFor(null)}
+        onSaved={(_res, title) => newFor && slotDone(`${title} for ${newFor.dayLabel} ${newFor.type}`)}
+      />
     </div>
   );
 }

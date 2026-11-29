@@ -165,6 +165,16 @@ export interface AddRecipeRequest {
   manual?: ManualRecipe;
   /** Lunch, dinner or both; [] for anything else (dessert, sides, ...). */
   suits?: MealType[];
+  /** Also put it on this day's lunch or dinner, replacing what's there. */
+  plan?: { date: string; entryType: MealType };
+}
+
+/** Set one lunch or dinner slot: a saved recipe, a note ("Pizza night"), or nothing (clears it). */
+export interface SlotRequest {
+  date: string;
+  entryType: MealType;
+  recipeId?: string;
+  title?: string;
 }
 
 export interface SaveResponse {
