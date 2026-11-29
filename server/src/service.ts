@@ -47,6 +47,7 @@ import type {
   HistoryRequest,
   AddRecipeRequest,
   ImportPreviewResponse,
+  SlotRequest,
   SaveRequest,
   SaveResponse,
   WeekResponse,
@@ -668,7 +669,8 @@ export class Service {
       throw new RecipeImportError("Nothing to save");
     }
     if (req.suits) card = { ...card, suits: req.suits };
-    return this.save({ card, target: "book", known: true });
+    if (req.plan) await this.clearSlot(req.plan.date, req.plan.entryType);
+    return this.save({ card, target: req.plan ? "plan" : "book", plan: req.plan, known: true });
   }
 
   async save(req: SaveRequest): Promise<SaveResponse> {
@@ -802,6 +804,27 @@ export class Service {
       locked: req.locked,
     });
     return { days };
+  }
+
+  /** Remove whatever is planned for one lunch or dinner. */
+  private async clearSlot(date: string, entryType: MealType): Promise<number> {
+    const inSlot = (await this.mealie.mealplans(date, date)).filter((e) => e.date === date && e.entryType === entryType);
+    for (const e of inSlot) await this.mealie.deleteMealplan(e.id);
+    return inSlot.length;
+  }
+
+  /** Replace one slot with a saved recipe or a free-text note, or clear it. */
+  async setSlot(req: SlotRequest): Promise<{ removed: number; created: boolean }> {
+    const removed = await this.clearSlot(req.date, req.entryType);
+    const title = req.title?.trim();
+    if (req.recipeId) {
+      await this.mealie.createMealplan({ date: req.date, entryType: req.entryType, recipeId: req.recipeId });
+    } else if (title) {
+      await this.mealie.createMealplan({ date: req.date, entryType: req.entryType, title });
+    } else {
+      return { removed, created: false };
+    }
+    return { removed, created: true };
   }
 
   async apply(req: ApplyRequest): Promise<{ created: number; removed: number; skipped: number }> {

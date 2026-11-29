@@ -97,7 +97,12 @@ function fakeMealie() {
     if (path === "/api/households/mealplans" && method === "GET") {
       const s = url.searchParams.get("start_date")!;
       const e = url.searchParams.get("end_date")!;
-      return json({ items: plans.filter((p) => p.date >= s && p.date <= e) });
+      // Like Mealie, entries come back with their recipe attached.
+      return json({
+        items: plans
+          .filter((p) => p.date >= s && p.date <= e)
+          .map((p) => (p.recipeId && !p.recipe ? { ...p, recipe: recipes.find((r) => r.id === p.recipeId) } : p)),
+      });
     }
     if (path === "/api/households/mealplans" && method === "POST") {
       const p = { id: nextId++, ...body };
@@ -832,5 +837,47 @@ describe("other weeks", () => {
     expect(shopNext.result).toMatchObject({ meals: 1 });
     const shopSoon = (await app.inject({ method: "POST", url: "/api/groceries/week", payload: {} })).json();
     expect(shopSoon.result).toMatchObject({ meals: 0 });
+  });
+});
+
+describe("planning one slot", () => {
+  it("replaces a slot with a recipe, a note, or nothing", async () => {
+    const { service, plans, recipes } = setup();
+    const tacos = recipes.find((r) => r.name === "Beef Tacos")!;
+    const curry = recipes.find((r) => r.name === "Lentil Curry")!;
+    plans.push({ id: 80, date: "2026-11-20", entryType: "dinner", recipeId: tacos.id, recipe: tacos });
+    const app = buildApp(config, { service, store: new Store(":memory:"), dining: null });
+    const dinnerOn20 = async () => (await app.inject({ method: "GET", url: "/api/week" })).json().days[2].dinner;
+
+    let res = await app.inject({ method: "POST", url: "/api/plan/slot", payload: { date: "2026-11-20", entryType: "dinner", recipeId: curry.id } });
+    expect(res.json()).toEqual({ removed: 1, created: true });
+    expect(plans.filter((p) => p.date === "2026-11-20" && p.entryType === "dinner")).toHaveLength(1);
+    expect((await dinnerOn20()).name).toBe("Lentil Curry");
+
+    res = await app.inject({ method: "POST", url: "/api/plan/slot", payload: { date: "2026-11-20", entryType: "dinner", title: "  Pizza night " } });
+    expect(res.json()).toEqual({ removed: 1, created: true });
+    expect(await dinnerOn20()).toMatchObject({ kind: "existing", name: "Pizza night" });
+    expect((await dinnerOn20()).recipeId).toBeUndefined();
+
+    res = await app.inject({ method: "POST", url: "/api/plan/slot", payload: { date: "2026-11-20", entryType: "dinner" } });
+    expect(res.json()).toEqual({ removed: 1, created: false });
+    expect((await dinnerOn20()).kind).toBe("empty");
+
+    const both = await app.inject({ method: "POST", url: "/api/plan/slot", payload: { date: "2026-11-20", entryType: "dinner", recipeId: curry.id, title: "x" } });
+    expect(both.statusCode).toBe(400);
+  });
+
+  it("adds a new recipe straight into a slot", async () => {
+    const { service, plans, recipes } = setup();
+    const tacos = recipes.find((r) => r.name === "Beef Tacos")!;
+    plans.push({ id: 81, date: "2026-11-21", entryType: "lunch", recipeId: tacos.id, recipe: tacos });
+    const res = await service.addKnown({
+      manual: { title: "Mom's Chili", ingredients: ["2 lb ground beef"], instructions: ["Simmer."] },
+      plan: { date: "2026-11-21", entryType: "lunch" },
+    });
+    expect(res.planned).toEqual({ date: "2026-11-21", entryType: "lunch" });
+    const lunch = plans.filter((p) => p.date === "2026-11-21" && p.entryType === "lunch");
+    expect(lunch).toHaveLength(1);
+    expect(lunch[0]!.recipeId).not.toBe(tacos.id);
   });
 });

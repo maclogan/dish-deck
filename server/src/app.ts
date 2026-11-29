@@ -104,8 +104,18 @@ const manualSchema = z.object({
   sourceUrl: z.string().url().max(2000).optional().or(z.literal("")),
 });
 
+const slotTarget = z.object({ date: isoDate, entryType: z.enum(["lunch", "dinner"]) });
+const slotSchema = slotTarget
+  .extend({ recipeId: z.string().min(1).max(100).optional(), title: z.string().trim().max(120).optional() })
+  .refine((b) => !(b.recipeId && b.title), "Send a recipe or a note, not both");
+
 const addRecipeSchema = z
-  .object({ card: cardSchema.optional(), manual: manualSchema.optional(), suits: z.array(mealType).max(2).optional() })
+  .object({
+    card: cardSchema.optional(),
+    manual: manualSchema.optional(),
+    suits: z.array(mealType).max(2).optional(),
+    plan: slotTarget.optional(),
+  })
   .refine((b) => !!b.card !== !!b.manual, "Send either a card or a manual recipe");
 
 const proposalSchema = z.object({
@@ -360,6 +370,7 @@ export function buildApp(
   app.get("/api/week", async (req) => service.week(weekOffset.default(0).parse((req.query as { offset?: string } | undefined)?.offset)));
   app.post("/api/plan/generate", async (req) => service.generate(generateSchema.parse(req.body ?? {})));
   app.post("/api/plan/apply", async (req) => service.apply(applySchema.parse(req.body)));
+  app.post("/api/plan/slot", async (req) => service.setSlot(slotSchema.parse(req.body)));
 
   // Proxy Mealie recipe images so the browser doesn't need direct access to Mealie.
   app.get<{ Params: { id: string } }>("/api/mealie-image/:id", async (req, reply) => {
