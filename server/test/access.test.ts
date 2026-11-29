@@ -72,6 +72,7 @@ const GUEST = "friend@example.com";
 const GUEST2 = "other@example.com";
 
 const config: Config = {
+  kitchenDisplayMinutes: 45,
   port: 0,
   host: "127.0.0.1",
   mealieUrl: "http://mealie.test",

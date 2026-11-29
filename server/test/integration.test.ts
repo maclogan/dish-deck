@@ -7,10 +7,12 @@ import type { AiRecipes } from "../src/sources/ai.js";
 import { MealDb } from "../src/sources/mealdb.js";
 import type { PhotoFinder } from "../src/sources/photos.js";
 import type { RecipeSites, WebRecipe } from "../src/sources/webrecipes.js";
+import { KitchenDisplay } from "../src/kitchen.js";
 import { Store } from "../src/store.js";
 import { mealieRecipe, teriyakiMeal } from "./fixtures.js";
 
 const config: Config = {
+  kitchenDisplayMinutes: 45,
   port: 0,
   host: "127.0.0.1",
   mealieUrl: "http://mealie.test",
@@ -832,5 +834,70 @@ describe("other weeks", () => {
     expect(shopNext.result).toMatchObject({ meals: 1 });
     const shopSoon = (await app.inject({ method: "POST", url: "/api/groceries/week", payload: {} })).json();
     expect(shopSoon.result).toMatchObject({ meals: 0 });
+  });
+});
+
+describe("kitchen display", () => {
+  const fakeHa = (states: Record<string, { state: string; attributes?: Record<string, unknown> }>, status = 200) => {
+    const calls: { method: string; path: string; body?: Record<string, unknown>; auth?: string }[] = [];
+    const fetcher = (async (url: string, init?: RequestInit) => {
+      const path = new URL(url).pathname;
+      calls.push({ method: init?.method ?? "GET", path, body: init?.body ? JSON.parse(String(init.body)) : undefined, auth: (init?.headers as Record<string, string>)?.Authorization });
+      if (status !== 200) return new Response("{}", { status });
+      const id = path.replace("/api/states/", "");
+      if (path.startsWith("/api/states/")) return states[id] ? Response.json({ entity_id: id, ...states[id] }) : new Response("{}", { status: 404 });
+      return Response.json([]);
+    }) as typeof fetch;
+    return { calls, fetcher };
+  };
+
+  it("shows a recipe, reports status and goes back to photos", async () => {
+    const ha = fakeHa({
+      "input_boolean.kitchen_display_on": { state: "on" },
+      "input_text.kitchen_display_recipe": { state: "grandmas-pho" },
+      "timer.kitchen_display": { state: "active", attributes: { finishes_at: "2026-11-29T18:30:00+00:00" } },
+    });
+    const kitchen = new KitchenDisplay("http://ha.local:8123", "secret-token", 45, ha.fetcher);
+    const { service } = setup();
+    const app = buildApp(config, { service, store: new Store(":memory:"), dining: null, kitchen });
+
+    expect((await app.inject({ method: "GET", url: "/api/config" })).json().kitchenDisplay).toBe(true);
+    const shown = await app.inject({ method: "POST", url: "/api/kitchen", payload: { action: "show", recipe: "grandmas-pho" } });
+    expect(shown.json()).toMatchObject({ showing: true, recipe: "grandmas-pho" });
+    expect(ha.calls[0]).toMatchObject({
+      method: "POST",
+      path: "/api/services/script/turn_on",
+      auth: "Bearer secret-token",
+      body: { entity_id: "script.kitchen_display_show", variables: { recipe: "grandmas-pho", minutes: 45 } },
+    });
+
+    const status = (await app.inject({ method: "GET", url: "/api/kitchen" })).json();
+    expect(status).toEqual({ showing: true, recipe: "grandmas-pho", until: "2026-11-29T18:30:00+00:00" });
+
+    await app.inject({ method: "POST", url: "/api/kitchen", payload: { action: "hide" } });
+    expect(ha.calls.at(-1)!.body).toEqual({ entity_id: "script.kitchen_display_hide" });
+
+    const bad = await app.inject({ method: "POST", url: "/api/kitchen", payload: { action: "show", recipe: "../../api/x" } });
+    expect(bad.statusCode).toBe(400);
+  });
+
+  it("explains a rejected token and a missing package", async () => {
+    const { service } = setup();
+    const denied = new KitchenDisplay("http://ha.local:8123", "bad", 45, fakeHa({}, 401).fetcher);
+    let app = buildApp(config, { service, store: new Store(":memory:"), dining: null, kitchen: denied });
+    const res = await app.inject({ method: "POST", url: "/api/kitchen", payload: { action: "show" } });
+    expect(res.statusCode).toBe(502);
+    expect(res.json().error).toMatch(/token/);
+
+    const missing = new KitchenDisplay("http://ha.local:8123", "ok", 45, fakeHa({}).fetcher);
+    app = buildApp(config, { service, store: new Store(":memory:"), dining: null, kitchen: missing });
+    expect((await app.inject({ method: "GET", url: "/api/kitchen" })).json().error).toMatch(/kitchen_display package/);
+  });
+
+  it("is hidden when Home Assistant isn't set up", async () => {
+    const { service } = setup();
+    const app = buildApp(config, { service, store: new Store(":memory:"), dining: null });
+    expect((await app.inject({ method: "GET", url: "/api/config" })).json().kitchenDisplay).toBe(false);
+    expect((await app.inject({ method: "POST", url: "/api/kitchen", payload: { action: "hide" } })).statusCode).toBe(404);
   });
 });

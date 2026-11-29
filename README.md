@@ -30,6 +30,7 @@ Dish Deck is a small, mobile-first web app you install on your phone (it's a PWA
   - proteins rotate, and proteins you have on hand get a boost
   - busy days get quick dinners
 - **Groceries**: a shared shopping list sorted by aisle. See [Groceries](#groceries).
+- **Show in kitchen** (optional, needs Home Assistant): put a recipe on the kitchen Nest Hub. See [Kitchen display](#kitchen-display).
 - **Eat out** (optional tab, needs a Google Maps key): find somewhere to eat today. See [Eat out](#eat-out).
 - Light and dark mode, works offline for the app shell, optional household passcode.
 
@@ -262,6 +263,15 @@ The **Groceries** tab is the household's shopping list, grouped by store aisle. 
 - **Sorted by aisle:** a built-in list knows several hundred common groceries, including Korean, Indian, Mexican and Middle Eastern pantry items. Move an item to another aisle and it's remembered for next time. With AI on, items the list doesn't know are sorted by Claude once (a few dozen tokens) and remembered.
 - **Your store's order:** put the aisles in the order you walk your store, from the list's menu.
 - **In the store:** tap an item to check it off. Checked items move to *In the cart*. Both phones see each other's changes within a few seconds. With no signal, check-offs are saved on the phone and sent when it's back online.
+
+## Kitchen display
+
+With `HOME_ASSISTANT_URL` and `HOME_ASSISTANT_TOKEN` set (and the `kitchen_display` package in Home Assistant), saved recipes get **Show in kitchen** and *This week* gets **Show today's meal**:
+
+- The Nest Hub stays in photo frame mode and plays music as usual.
+- The button casts the kitchen display, opened full screen on that recipe ("Cooking now"), for `KITCHEN_DISPLAY_MINUTES` (45 by default). Then the Hub goes back to photos.
+- **Back to photos** ends it early. Starting music on the Hub also ends it: a Hub can only cast one thing at a time.
+- Dish Deck only calls two Home Assistant scripts (`script.kitchen_display_show`, `script.kitchen_display_hide`) and reads three helpers. Give it a token from a separate non-admin Home Assistant user.
 
 ## Eat out
 
