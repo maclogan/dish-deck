@@ -667,3 +667,10 @@ main.wide .segmented { max-width: 420px; }
 .grocery-aisle h3 { padding-bottom: 0; }
 .grocery-more { width: 36px; height: 40px; }
 .h4-note { font-family: var(--sans); font-size: 12px; font-weight: 600; color: var(--ink-2); margin-left: 6px; letter-spacing: 0; }
+
+/* ---------- kitchen display */
+.kitchen-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 8px 8px 8px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface);
+}
+.kitchen-row > span { font-size: 14px; font-weight: 600; color: var(--ink-2); }

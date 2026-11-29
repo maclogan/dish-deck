@@ -1,8 +1,9 @@
 import { useEffect, useState } from "preact/hooks";
 import type { Card } from "../api";
 import { addedMessage, groceries } from "../groceries";
+import { kitchen, untilText, useKitchen } from "../kitchen";
 import { canonicalWords } from "../text";
-import { IconBook, IconCalendar, IconCart, IconCheck, IconExternal, IconX } from "../icons";
+import { IconBook, IconCalendar, IconCart, IconCheck, IconExternal, IconImage, IconMonitor, IconX } from "../icons";
 import { OnHandBadge, RecipeImage } from "./CardFace";
 import { Sheet } from "./Sheet";
 import type { Action } from "./Deck";
@@ -19,6 +20,25 @@ export function DetailSheet(props: {
   const isMissing = (line: string) => [...missing].some((m) => m && canonicalWords(line).includes(m));
   const [shop, setShop] = useState<{ busy?: boolean; done?: string; error?: string }>({});
   useEffect(() => setShop({}), [card?.key]);
+
+  // "Show in kitchen" (saved recipes only: the Nest Hub reads them from Mealie).
+  const { enabled: kitchenOn, status: kitchenNow } = useKitchen(!!card);
+  const [kitchenBusy, setKitchenBusy] = useState(false);
+  const [kitchenError, setKitchenError] = useState<string | null>(null);
+  useEffect(() => setKitchenError(null), [card?.key]);
+  const slug = card?.mealie?.slug;
+  const onDisplay = !!slug && !!kitchenNow?.showing && kitchenNow.recipe === slug;
+  const toggleKitchen = async () => {
+    setKitchenBusy(true);
+    setKitchenError(null);
+    try {
+      await (onDisplay ? kitchen.hide() : kitchen.show(slug));
+    } catch (err) {
+      setKitchenError(err instanceof Error ? err.message : "Couldn't reach the kitchen display");
+    } finally {
+      setKitchenBusy(false);
+    }
+  };
   const addToList = async () => {
     if (!card) return;
     setShop({ busy: true });
@@ -74,6 +94,15 @@ export function DetailSheet(props: {
           </ul>
           {card.onHand && card.onHand.missing.length > 0 && (
             <p class="tiny">Highlighted items aren't marked on hand in Mealie.</p>
+          )}
+          {kitchenOn && slug && (
+            <div class="add-groceries">
+              <button type="button" class="btn ghost" disabled={kitchenBusy} onClick={toggleKitchen}>
+                {onDisplay ? <IconImage size={18} /> : <IconMonitor size={18} />}
+                {kitchenBusy ? "One moment…" : onDisplay ? "Back to photos" : "Show in kitchen"}
+              </button>
+              {(onDisplay || kitchenError) && <p class={`small-note ${kitchenError ? "pass-error" : ""}`}>{kitchenError ?? untilText(kitchenNow)}</p>}
+            </div>
           )}
           {card.ingredients.length > 0 && (
             <div class="add-groceries">

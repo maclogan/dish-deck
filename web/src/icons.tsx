@@ -98,3 +98,9 @@ export const IconLeft = ({ size, ...p }: P) => (
 export const IconRight = ({ size, ...p }: P) => (
   <svg {...base(size)} {...p}><path d="m9 6 6 6-6 6" /></svg>
 );
+export const IconMonitor = ({ size, ...p }: P) => (
+  <svg {...base(size)} {...p}><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></svg>
+);
+export const IconImage = ({ size, ...p }: P) => (
+  <svg {...base(size)} {...p}><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="1.8" /><path d="m21 16-5-5-9 9" /></svg>
+);

@@ -1,7 +1,8 @@
 import { useEffect, useState } from "preact/hooks";
 import { api, type MealType, type PlanDay, type Proposal } from "../api";
 import { addedMessage, groceries } from "../groceries";
-import { IconCart, IconCheck, IconLeft, IconRefresh, IconRight, IconShuffle } from "../icons";
+import { kitchen, untilText, useKitchen } from "../kitchen";
+import { IconCart, IconCheck, IconImage, IconLeft, IconMonitor, IconRefresh, IconRight, IconShuffle } from "../icons";
 import { dayLabel } from "./PlanSheet";
 
 /** How far back and ahead the week arrows go. */
@@ -75,6 +76,16 @@ export function Week(props: {
     setPreview(null);
     if (offset !== 0) void loadOther(offset);
   }, [offset]);
+
+  const { enabled: kitchenOn, status: kitchenNow } = useKitchen();
+  const toggleKitchen = () =>
+    run(async () => {
+      try {
+        await (kitchenNow?.showing ? kitchen.hide() : kitchen.show());
+      } catch (e) {
+        props.notify(e instanceof Error ? e.message : "Couldn't reach the kitchen display", undefined, true);
+      }
+    });
 
   const weekDays = offset === 0 ? props.days : other?.offset === offset ? other.days : null;
   const shown = preview ?? weekDays;
@@ -153,6 +164,15 @@ export function Week(props: {
         <button type="button" class="link-btn week-back" onClick={() => setOffset(0)}>
           Back to this week
         </button>
+      )}
+      {kitchenOn && offset === 0 && !preview && (
+        <div class="kitchen-row">
+          <span>{kitchenNow?.showing ? untilText(kitchenNow) : "Kitchen display"}</span>
+          <button type="button" class="btn small" disabled={busy} onClick={toggleKitchen}>
+            {kitchenNow?.showing ? <IconImage size={16} /> : <IconMonitor size={16} />}
+            {kitchenNow?.showing ? "Back to photos" : "Show today's meal"}
+          </button>
+        </div>
       )}
       <div class="week-head">
         {!preview && !past && (

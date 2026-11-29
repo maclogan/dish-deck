@@ -6,6 +6,7 @@ import { Groceries } from "./components/Groceries";
 import { AddRecipe, findUrl } from "./components/AddRecipe";
 import { Week } from "./components/Week";
 import { groceries } from "./groceries";
+import { kitchen } from "./kitchen";
 import { IconCalendar, IconCart, IconExternal, IconFork, IconLock, IconSparkle } from "./icons";
 import { todayIso } from "./text";
 
@@ -50,6 +51,7 @@ export function App() {
   };
 
   useEffect(() => groceries.setAi(!!config?.aiEnabled && aiOn), [config?.aiEnabled, aiOn]);
+  useEffect(() => kitchen.setEnabled(!!config?.kitchenDisplay), [config?.kitchenDisplay]);
 
   const pickTab = (t: Tab) => {
     setTab(t);

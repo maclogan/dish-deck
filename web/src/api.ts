@@ -14,6 +14,7 @@ import type {
   DeckResponse,
   GenerateRequest,
   GroceryAddResponse,
+  KitchenStatus,
   AddRecipeRequest,
   ImportPreviewResponse,
   GroceryOp,
@@ -102,6 +103,11 @@ export const api = {
   week: (offset = 0) => call<WeekResponse>("GET", `/api/week${offset ? `?offset=${offset}` : ""}`),
   generate: (req: GenerateRequest) => call<WeekResponse>("POST", "/api/plan/generate", req),
   apply: (req: ApplyRequest) => call<{ created: number; removed: number; skipped: number }>("POST", "/api/plan/apply", req),
+  kitchen: {
+    status: () => call<KitchenStatus>("GET", "/api/kitchen"),
+    show: (recipe?: string) => call<KitchenStatus>("POST", "/api/kitchen", { action: "show", recipe }),
+    hide: () => call<KitchenStatus>("POST", "/api/kitchen", { action: "hide" }),
+  },
   groceries: {
     get: (rev?: number) =>
       call<GroceryState | { rev: number; unchanged: true }>("GET", `/api/groceries${rev !== undefined ? `?rev=${rev}` : ""}`),

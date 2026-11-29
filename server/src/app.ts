@@ -19,6 +19,7 @@ import { RecipeSites, fromMealieScrape } from "./sources/webrecipes.js";
 import { Store } from "./store.js";
 import { AccessTrust } from "./access.js";
 import { GroceryList } from "./grocery/list.js";
+import { KitchenDisplay, KitchenDisplayError } from "./kitchen.js";
 import { registerGroceries } from "./grocery/routes.js";
 import { AiDining } from "./dining/ai.js";
 import { Chatter } from "./dining/chatter.js";
@@ -182,7 +183,14 @@ export function diningPhotoUrl(passcode: string | undefined, name: string, width
 
 export function buildApp(
   config: Config,
-  overrides: Partial<{ service: Service; mealie: MealieClient; store: Store; dining: DiningService | null; accessFetch: typeof fetch }> = {},
+  overrides: Partial<{
+    service: Service;
+    mealie: MealieClient;
+    store: Store;
+    dining: DiningService | null;
+    accessFetch: typeof fetch;
+    kitchen: KitchenDisplay | null;
+  }> = {},
 ): FastifyInstance {
   const app = Fastify({ logger: { level: process.env.LOG_LEVEL ?? "info" } });
   const mealie = overrides.mealie ?? new MealieClient(config.mealieUrl, config.mealieToken);
@@ -304,6 +312,9 @@ export function buildApp(
     if (err instanceof z.ZodError) {
       return reply.code(400).send({ error: "Invalid request", issues: err.issues });
     }
+    if (err instanceof KitchenDisplayError) {
+      return reply.code(502).send({ error: err.message });
+    }
     if (err instanceof RecipeImportError) {
       return reply.code(422).send({ error: err.message });
     }
@@ -325,6 +336,7 @@ export function buildApp(
     ]);
     return {
       aiEnabled: !!ai,
+      kitchenDisplay: !!kitchen && caller.role === "household",
       passcodeRequired: caller.role === "none" && !!config.appPasscode,
       role: caller.role,
       email: caller.role === "none" ? undefined : caller.email,
@@ -350,6 +362,24 @@ export function buildApp(
 
   registerDining(app, dining);
   registerGroceries(app, { list: new GroceryList(store), service, ai, staples: config.staples, warn });
+
+  // "Show in kitchen": the Nest Hub via Home Assistant (household only, like everything but Eat out).
+  const kitchen =
+    overrides.kitchen !== undefined
+      ? overrides.kitchen
+      : config.homeAssistantUrl && config.homeAssistantToken
+        ? new KitchenDisplay(config.homeAssistantUrl, config.homeAssistantToken, config.kitchenDisplayMinutes)
+        : null;
+  const kitchenSchema = z.discriminatedUnion("action", [
+    z.object({ action: z.literal("show"), recipe: z.string().trim().max(255).regex(/^[a-z0-9-]*$/i, "Not a recipe slug").optional() }),
+    z.object({ action: z.literal("hide") }),
+  ]);
+  app.get("/api/kitchen", async (_req, reply) => (kitchen ? kitchen.status() : reply.code(404).send({ error: "The kitchen display isn't set up" })));
+  app.post("/api/kitchen", async (req, reply) => {
+    if (!kitchen) return reply.code(404).send({ error: "The kitchen display isn't set up" });
+    const body = kitchenSchema.parse(req.body);
+    return body.action === "show" ? kitchen.show(body.recipe) : kitchen.hide();
+  });
 
   app.post("/api/deck", async (req) => service.deck(deckSchema.parse(req.body)));
   app.post("/api/save", async (req) => service.save(saveSchema.parse(req.body)));
