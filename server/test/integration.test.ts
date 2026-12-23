@@ -869,6 +869,45 @@ describe("planning one slot", () => {
     expect(both.statusCode).toBe(400);
   });
 
+  it("swaps two slots, or moves a meal into an open one", async () => {
+    const { service, plans, recipes } = setup();
+    const tacos = recipes.find((r) => r.name === "Beef Tacos")!;
+    const curry = recipes.find((r) => r.name === "Lentil Curry")!;
+    plans.push(
+      { id: 90, date: "2026-11-20", entryType: "dinner", recipeId: tacos.id, recipe: tacos },
+      { id: 91, date: "2026-11-22", entryType: "lunch", recipeId: curry.id, recipe: curry },
+    );
+    const store = new Store(":memory:");
+    const app = buildApp(config, { service, store, dining: null });
+    const slot = (date: string, type: string) => plans.filter((p) => p.date === date && p.entryType === type);
+
+    // Groceries were already added for the tacos: the mark follows them to their new slot.
+    let res = await app.inject({ method: "POST", url: "/api/groceries/week", payload: {} });
+    expect(res.statusCode).toBe(200);
+
+    res = await app.inject({ method: "POST", url: "/api/plan/move", payload: { from: { date: "2026-11-20", entryType: "dinner" }, to: { date: "2026-11-22", entryType: "lunch" } } });
+    expect(res.json()).toMatchObject({ moved: 2 });
+    expect(slot("2026-11-20", "dinner").map((p) => p.recipeId)).toEqual([curry.id]);
+    expect(slot("2026-11-22", "lunch").map((p) => p.recipeId)).toEqual([tacos.id]);
+    const again = (await app.inject({ method: "POST", url: "/api/groceries/week", payload: {} })).json();
+    expect(again.result).toMatchObject({ meals: 0, alreadyAdded: 2, added: 0 });
+
+    // Into an open slot, a note moves too.
+    plans.push({ id: 92, date: "2026-11-21", entryType: "dinner", title: "Pizza night" });
+    res = await app.inject({ method: "POST", url: "/api/plan/move", payload: { from: { date: "2026-11-21", entryType: "dinner" }, to: { date: "2026-11-23", entryType: "dinner" } } });
+    expect(res.json()).toMatchObject({ moved: 1, refs: [] });
+    expect(slot("2026-11-21", "dinner")).toHaveLength(0);
+    expect(slot("2026-11-23", "dinner")[0]).toMatchObject({ title: "Pizza night" });
+
+    // Moving something that's no longer there says so instead of erasing the other slot.
+    res = await app.inject({ method: "POST", url: "/api/plan/move", payload: { from: { date: "2026-11-21", entryType: "dinner" }, to: { date: "2026-11-20", entryType: "dinner" } } });
+    expect(res.statusCode).toBe(409);
+    expect(slot("2026-11-20", "dinner")).toHaveLength(1);
+
+    const same = await app.inject({ method: "POST", url: "/api/plan/move", payload: { from: { date: "2026-11-20", entryType: "dinner" }, to: { date: "2026-11-20", entryType: "dinner" } } });
+    expect(same.json()).toEqual({ moved: 0, refs: [] });
+  });
+
   it("adds a new recipe straight into a slot", async () => {
     const { service, plans, recipes } = setup();
     const tacos = recipes.find((r) => r.name === "Beef Tacos")!;

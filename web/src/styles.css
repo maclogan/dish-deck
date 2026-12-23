@@ -702,3 +702,19 @@ button.week-slot.tappable:disabled { opacity: .6; }
   padding: 8px 8px 8px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface);
 }
 .kitchen-row > span { font-size: 14px; font-weight: 600; color: var(--ink-2); }
+
+/* Drag a meal to another slot on This week (long-press, then drag). */
+.week-slot { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+body.slot-dragging { -webkit-user-select: none; user-select: none; cursor: grabbing; }
+.week-slot.drag-source { opacity: .35; }
+.week-slot.drag-over {
+  background: color-mix(in srgb, var(--sage) 16%, transparent);
+  outline: 2px dashed var(--sage); outline-offset: -2px; border-radius: 10px;
+}
+.slot-ghost {
+  position: fixed; z-index: 1000; pointer-events: none;
+  transform: translate(-50%, calc(-100% - 20px)) rotate(-2deg);
+  max-width: 70vw; padding: 10px 14px; border-radius: 14px;
+  background: var(--surface); border: 1.5px solid var(--sage); box-shadow: var(--shadow);
+  font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}

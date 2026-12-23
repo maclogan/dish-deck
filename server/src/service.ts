@@ -47,6 +47,8 @@ import type {
   HistoryRequest,
   AddRecipeRequest,
   ImportPreviewResponse,
+  MoveRequest,
+  MoveResponse,
   SlotRequest,
   SaveRequest,
   SaveResponse,
@@ -827,6 +829,31 @@ export class Service {
     return { removed, created: true };
   }
 
+  /**
+   * Swap two slots, or move a meal into an open one. The moved entries are created in their new slot
+   * before the old ones are deleted, so a failure part-way never loses a meal.
+   */
+  async moveSlot(req: MoveRequest): Promise<MoveResponse> {
+    const { from, to } = req;
+    if (from.date === to.date && from.entryType === to.entryType) return { moved: 0, refs: [] };
+    const [start, end] = [from.date, to.date].sort() as [string, string];
+    const entries = await this.mealie.mealplans(start, end);
+    const inSlot = (s: MoveRequest["from"]) => entries.filter((e) => e.date === s.date && e.entryType === s.entryType);
+    const a = inSlot(from);
+    const b = inSlot(to);
+    if (!a.length) throw new SlotMoveError("That meal isn't planned anymore. Pull down to refresh the week.");
+    const refs: MoveResponse["refs"] = [];
+    const copy = async (e: (typeof entries)[number], dest: MoveRequest["to"]) => {
+      const recipeId = e.recipeId ?? e.recipe?.id ?? undefined;
+      await this.mealie.createMealplan({ date: dest.date, entryType: dest.entryType, recipeId, title: e.title ?? "", text: e.text ?? "" });
+      if (recipeId) refs.push({ from: `${e.date}|${e.entryType}|${recipeId}`, to: `${dest.date}|${dest.entryType}|${recipeId}` });
+    };
+    for (const e of a) await copy(e, to);
+    for (const e of b) await copy(e, from);
+    for (const e of [...a, ...b]) await this.mealie.deleteMealplan(e.id);
+    return { moved: a.length + b.length, refs };
+  }
+
   async apply(req: ApplyRequest): Promise<{ created: number; removed: number; skipped: number }> {
     const dates = req.days.map((d) => d.date);
     const { entries } = await this.existingSlots(dates);
@@ -863,6 +890,9 @@ export class Service {
 
 /** A problem with a recipe the household is adding, worth showing them as is. */
 export class RecipeImportError extends Error {}
+
+/** A drag-and-drop move that can't happen as asked (the meal was changed on another phone). */
+export class SlotMoveError extends Error {}
 
 /** Build a schema.org Recipe object for Mealie's JSON importer. */
 /** Signature that lets an <img> load a proxied Mealie image without the passcode header. */

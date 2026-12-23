@@ -6,6 +6,7 @@ import { IconCart, IconCheck, IconImage, IconLeft, IconMonitor, IconRefresh, Ico
 import { AddRecipe } from "./AddRecipe";
 import { dayLabel } from "./PlanSheet";
 import { SlotSheet, type SlotTarget } from "./SlotSheet";
+import { useSlotDrag } from "./useSlotDrag";
 
 /** How far back and ahead the week arrows go. */
 const MIN_OFFSET = -8;
@@ -35,8 +36,16 @@ const BADGE: Record<Proposal["kind"], string> = {
   empty: "Open",
 };
 
-function SlotRow(props: { type: MealType; slot: Proposal; preview: boolean; busy: boolean; onReroll?: () => void; onOpen?: () => void }) {
-  const { slot } = props;
+interface SlotDrag {
+  /** "YYYY-MM-DD|lunch": makes this row a drop target. */
+  id: string;
+  /** Start a press that becomes a drag after a short hold (only for slots with a meal in them). */
+  onPress?: (e: PointerEvent) => void;
+  state?: "source" | "over";
+}
+
+function SlotRow(props: { type: MealType; slot: Proposal; preview: boolean; busy: boolean; onReroll?: () => void; onOpen?: () => void; drag?: SlotDrag }) {
+  const { slot, drag } = props;
   const canReroll = props.preview && (slot.kind === "recipe" || slot.kind === "leftovers");
   const note = slot.kind === "existing" && !slot.recipeId;
   const label = (
@@ -50,7 +59,15 @@ function SlotRow(props: { type: MealType; slot: Proposal; preview: boolean; busy
   );
   if (props.onOpen && !props.preview) {
     return (
-      <button type="button" class={`week-slot kind-${slot.kind} tappable`} disabled={props.busy} onClick={props.onOpen}>
+      <button
+        type="button"
+        class={`week-slot kind-${slot.kind} tappable ${drag?.state ? `drag-${drag.state}` : ""}`}
+        disabled={props.busy}
+        onClick={props.onOpen}
+        data-slot={drag?.id}
+        onPointerDown={drag?.onPress}
+        onContextMenu={drag ? (e) => e.preventDefault() : undefined}
+      >
         {label}
         <IconRight size={18} class="slot-go" />
       </button>
@@ -114,7 +131,11 @@ export function Week(props: {
     });
 
   const weekDays = offset === 0 ? props.days : other?.offset === offset ? other.days : null;
-  const shown = preview ?? weekDays;
+  /** The week as it'll look after a drag-and-drop, until Mealie confirms it. */
+  const [moved, setMoved] = useState<PlanDay[] | null>(null);
+  useEffect(() => setMoved(null), [weekDays, offset]);
+  const [moving, setMoving] = useState(false);
+  const shown = preview ?? moved ?? weekDays;
   const past = offset < 0;
   const refresh = () => (offset === 0 ? props.refreshWeek() : void loadOther(offset));
 
@@ -170,10 +191,65 @@ export function Week(props: {
       refresh();
     });
 
+  // Long-press a meal and drop it on another lunch or dinner: they swap, or it moves into an open slot.
+  const moveMeal = (fromId: string, toId: string) => {
+    const days = weekDays;
+    if (!days) return;
+    const [fd, ft] = fromId.split("|") as [string, MealType];
+    const [td, tt] = toId.split("|") as [string, MealType];
+    const fromDay = days.find((d) => d.date === fd);
+    const toDay = days.find((d) => d.date === td);
+    const a = fromDay?.[ft];
+    const b = toDay?.[tt];
+    if (!fromDay || !toDay || !a || !b || a.kind === "empty") return;
+    setMoved(
+      days.map((day) => {
+        let next = day;
+        if (day.date === fd) next = { ...next, [ft]: b };
+        if (day.date === td) next = { ...next, [tt]: a };
+        return next;
+      }),
+    );
+    const where = `${dayLabel(td, toDay.weekday, props.today)} ${tt}`;
+    setMoving(true);
+    api
+      .moveSlot({ from: { date: fd, entryType: ft }, to: { date: td, entryType: tt } })
+      .then(() => props.notify(b.kind === "empty" ? `Moved ${a.name} to ${where}` : `Swapped ${a.name} and ${b.name}`))
+      .catch((e) => {
+        setMoved(null);
+        props.notify(e instanceof Error ? e.message : "Couldn't move that meal", undefined, true);
+      })
+      .finally(() => {
+        setMoving(false);
+        refresh();
+      });
+  };
+  // The action buttons and tab bar stay pinned over the bottom of the list: auto-scroll starts above them.
+  const drag = useSlotDrag(moveMeal, () => document.querySelector(".week-actions")?.getBoundingClientRect().top ?? window.innerHeight);
+  const canDrag = !preview && !busy && !moving && !!weekDays;
+  const dragFor = (date: string, type: MealType, slot: Proposal): SlotDrag | undefined => {
+    if (!canDrag) return undefined;
+    const id = `${date}|${type}`;
+    return {
+      id,
+      onPress: slot.kind === "empty" ? undefined : (e) => drag.start(e, id, slot.name),
+      state: drag.view?.from === id ? "source" : drag.view && drag.view.over === id ? "over" : undefined,
+    };
+  };
+  const hasMeals = !!weekDays?.some((d) => d.lunch.kind !== "empty" || d.dinner.kind !== "empty");
+
   const newCount = preview?.reduce((n, d) => n + [d.lunch, d.dinner].filter((p) => p.kind === "recipe" || p.kind === "leftovers").length, 0) ?? 0;
 
   return (
-    <div class="week">
+    <div
+      class="week"
+      onClickCapture={(e) => {
+        if (drag.wasDrag()) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }}
+    >
       <div class="week-nav">
         <button class="icon-btn" aria-label="Previous week" disabled={busy || !!preview || offset <= MIN_OFFSET} onClick={() => setOffset(offset - 1)}>
           <IconLeft size={20} />
@@ -226,6 +302,7 @@ export function Week(props: {
               busy={busy}
               onReroll={() => reroll(day.date, type)}
               onOpen={() => setSlotFor({ date: day.date, type, dayLabel: dayLabel(day.date, day.weekday, props.today), current: day[type] })}
+              drag={dragFor(day.date, type, day[type])}
             />
           ))}
         </section>
@@ -257,6 +334,12 @@ export function Week(props: {
           </>
         )}
       </div>
+      {!preview && hasMeals && <p class="hint">Press and hold a meal to drag it to another day.</p>}
+      {drag.view && (
+        <div class="slot-ghost" style={{ left: `${drag.view.x}px`, top: `${drag.view.y}px` }} aria-hidden="true">
+          {drag.view.name}
+        </div>
+      )}
       {preview && <p class="hint">Fills open slots from your saved recipes: leftovers become next-day lunches, proteins rotate, recent meals are avoided.</p>}
       <SlotSheet
         target={slotFor}

@@ -25,6 +25,7 @@ Dish Deck is a small, mobile-first web app you install on your phone (it's a PWA
 - **Use what's on hand**: only show dishes you can mostly make with the foods marked *on hand* in Mealie, allowing up to *N* missing ingredients. For saved recipes it uses Mealie's own recipe finder.
 - **Any week**: the arrows on *This week* step back to see past weeks and ahead to see and plan future ones (up to 8 weeks either way).
 - **Plan any meal by hand**: tap a lunch or dinner on *This week* to pick one of your saved recipes (searchable), add a new recipe from a link or typed in, or just write something ("Pizza night", "Eat out"). Whatever was planned there is replaced; **Clear** empties it.
+- **Rearrange the week**: press and hold a meal on *This week*, then drag it onto another lunch or dinner. Dropping it on a planned meal swaps the two; dropping it on an open slot moves it. Holding near the top or bottom scrolls to other days. Meals already added to groceries stay marked as added.
 - **Randomize a week**: fills open lunch and dinner slots in this week or a future one from your saved recipes, then lets you reroll any slot before saving. It's rules-based, so it's free and predictable:
   - dinners that make leftovers become the next day's lunch
   - recently eaten meals are avoided
@@ -258,7 +259,7 @@ The **Groceries** tab is the household's shopping list, grouped by store aisle. 
 
 - **Add the week:** *Add week* puts the ingredients of every recipe planned in Mealie for the next 7 days on the list; on *This week*, *Add … to groceries* does the same for the week you're looking at (days that haven't passed). A meal that's already been added isn't added again.
 - **Add a recipe:** *Add ingredients to groceries* on any recipe card, new idea or saved.
-- **Type an item:** "2 lb ground beef", "paper towels".
+- **Type an item:** "2 lb ground beef", "paper towels". The amount is read, but the name stays as you typed it ("diced tomatoes" stays *Diced tomatoes* and goes to canned goods).
 - **Amounts add up:** the same item from several recipes becomes one line ("Garlic: 7 cloves", "Ground beef: 1½ lb", "1 cup + 2 cans"), with which recipes it's for.
 - **Leaves out what you have:** staples (`STAPLES`: salt, oil, …) and foods marked on hand in Mealie are skipped when adding recipes. Turn this off in the list's menu.
 - **Sorted by aisle:** a built-in list knows several hundred common groceries, including Korean, Indian, Mexican and Middle Eastern pantry items. Move an item to another aisle and it's remembered for next time. With AI on, items the list doesn't know are sorted by Claude once (a few dozen tokens) and remembered.

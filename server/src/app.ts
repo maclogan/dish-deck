@@ -9,7 +9,7 @@ import { z } from "zod";
 import type { Config } from "./config.js";
 import { DIETS, DIET_IDS, GOALS, GOAL_IDS, MEALS, MEAL_IDS, STYLES, STYLE_IDS } from "./filters.js";
 import { MealieClient, MealieError } from "./mealie.js";
-import { RecipeImportError, Service, imageSig } from "./service.js";
+import { RecipeImportError, Service, SlotMoveError, imageSig } from "./service.js";
 import { AiRecipes } from "./sources/ai.js";
 import { MealDb } from "./sources/mealdb.js";
 import { PhotoFinder } from "./sources/photos.js";
@@ -109,6 +109,8 @@ const slotTarget = z.object({ date: isoDate, entryType: z.enum(["lunch", "dinner
 const slotSchema = slotTarget
   .extend({ recipeId: z.string().min(1).max(100).optional(), title: z.string().trim().max(120).optional() })
   .refine((b) => !(b.recipeId && b.title), "Send a recipe or a note, not both");
+
+const moveSchema = z.object({ from: slotTarget, to: slotTarget });
 
 const addRecipeSchema = z
   .object({
@@ -328,6 +330,9 @@ export function buildApp(
     if (err instanceof RecipeImportError) {
       return reply.code(422).send({ error: err.message });
     }
+    if (err instanceof SlotMoveError) {
+      return reply.code(409).send({ error: err.message });
+    }
     if (err instanceof MealieError) {
       app.log.error(err.message);
       return reply.code(502).send({ error: err.message });
@@ -371,7 +376,17 @@ export function buildApp(
   });
 
   registerDining(app, dining);
-  registerGroceries(app, { list: new GroceryList(store), service, ai, staples: config.staples, warn });
+  const groceryList = new GroceryList(store);
+  registerGroceries(app, { list: groceryList, service, ai, staples: config.staples, warn });
+
+  // Drag a meal onto another slot on This week. Meals already on the grocery list stay marked as added
+  // in their new slot, so "Add week" doesn't put their ingredients on the list twice.
+  app.post("/api/plan/move", async (req) => {
+    const res = await service.moveSlot(moveSchema.parse(req.body));
+    const added = groceryList.added(res.refs.map((r) => r.from));
+    groceryList.markAdded(res.refs.filter((r) => added.has(r.from)).map((r) => r.to));
+    return res;
+  });
 
   // "Show in kitchen": the Nest Hub via Home Assistant (household only, like everything but Eat out).
   const kitchen =

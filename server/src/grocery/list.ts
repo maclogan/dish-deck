@@ -5,7 +5,8 @@
 import type { Store } from "../store.js";
 import type { GroceryAddResult as AddResult, GroceryItem, GroceryOp, GroceryState } from "../types.js";
 import { AISLES, OTHER, aisleFor, isAisle } from "./aisles.js";
-import { type Amount, type ParsedLine, formatAmounts, isStaple, parseLine } from "./parse.js";
+import { type Amount, type ParsedLine, formatAmounts, isStaple, parseLine, parseTyped } from "./parse.js";
+import { canonical } from "../util.js";
 
 export const GROCERY_SCHEMA = `
 CREATE TABLE IF NOT EXISTS grocery_items (
@@ -179,7 +180,8 @@ export class GroceryList {
     const now = this.now();
     switch (op.type) {
       case "add": {
-        const p = parseLine(op.text);
+        // Typed by hand: keep the person's words ("diced tomatoes" isn't cut down to "tomatoes").
+        const p = parseTyped(op.text);
         if (p) this.addParsed(p, undefined, this.remembered(), { id: op.item, aisle: op.aisle });
         return;
       }
@@ -198,7 +200,7 @@ export class GroceryList {
         return;
       }
       case "edit": {
-        const p = parseLine(op.name);
+        const p = parseTyped(op.name, { amount: false });
         const row = this.db.prepare("SELECT * FROM grocery_items WHERE id = ?").get(op.item) as Row | undefined;
         if (!p || !row) return;
         // The amount is typed on its own ("2 lb", "1 bunch"); read it as if it came before a name.
@@ -239,7 +241,8 @@ export class GroceryList {
     this.tx(() => {
       for (const pick of picks) {
         if (!isAisle(pick.aisle)) continue;
-        const key = parseLine(pick.name)?.key;
+        // Names come from unsorted(), and every item's key is its name in canonical form.
+        const key = canonical(pick.name);
         if (!key) continue;
         this.db.prepare("INSERT OR IGNORE INTO grocery_aisles (key, aisle, source, at) VALUES (?, ?, 'ai', ?)").run(key, pick.aisle, this.now());
         if (pick.aisle === OTHER) continue;

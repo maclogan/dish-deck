@@ -177,6 +177,19 @@ export interface SlotRequest {
   title?: string;
 }
 
+/** Drag a lunch or dinner onto another slot: they swap (or it moves, if the other slot is open). */
+export interface MoveRequest {
+  from: { date: string; entryType: MealType };
+  to: { date: string; entryType: MealType };
+}
+
+export interface MoveResponse {
+  /** Meal plan entries moved (both directions). */
+  moved: number;
+  /** "date|type|recipeId" refs before and after, so the grocery list knows what's already on it. */
+  refs: { from: string; to: string }[];
+}
+
 export interface SaveResponse {
   slug: string;
   recipeUrl?: string;
