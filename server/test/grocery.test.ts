@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { aisleFor, builtInAisle } from "../src/grocery/aisles.js";
 import { GroceryList } from "../src/grocery/list.js";
-import { formatAmounts, formatQty, isStaple, parseLine } from "../src/grocery/parse.js";
+import { formatAmounts, formatQty, isStaple, parseLine, parseTyped } from "../src/grocery/parse.js";
 import { Store } from "../src/store.js";
 
 const parsed = (line: string) => {
@@ -44,6 +44,31 @@ describe("parseLine", () => {
   it("skips headings and blanks", () => {
     expect(parseLine("For the sauce:")).toBeUndefined();
     expect(parseLine("   ")).toBeUndefined();
+  });
+});
+
+describe("parseTyped", () => {
+  const typed = (text: string, opts?: { amount?: boolean }) => {
+    const p = parseTyped(text, opts)!;
+    return { name: p.name, key: p.key, qty: p.amount?.qty, unit: p.amount?.unit, form: p.form };
+  };
+
+  it("keeps the words the person typed", () => {
+    expect(typed("diced tomatoes")).toMatchObject({ name: "Diced tomatoes", key: "diced tomato" });
+    expect(typed("large eggs")).toMatchObject({ name: "Large eggs", qty: undefined });
+    expect(typed("Lunch meat")).toMatchObject({ name: "Lunch meat" });
+  });
+
+  it("still reads an amount in front", () => {
+    expect(typed("2 diced tomatoes")).toMatchObject({ name: "Diced tomatoes", qty: 2 });
+    expect(typed("1 can crushed tomatoes")).toMatchObject({ name: "Crushed tomatoes", qty: 1, unit: "can" });
+    expect(typed("2 lb of ground beef")).toMatchObject({ name: "Ground beef", qty: 2, unit: "lb" });
+    expect(typed("frozen peas")).toMatchObject({ name: "Frozen peas", form: "frozen" });
+  });
+
+  it("leaves a name alone when there's no amount to read", () => {
+    expect(typed("7up", { amount: false })).toMatchObject({ name: "7up", qty: undefined });
+    expect(parseTyped("   ")).toBeUndefined();
   });
 });
 
@@ -198,6 +223,22 @@ describe("GroceryList", () => {
     expect(g.rememberAi([{ name: "Zhoug", aisle: "International" }, { name: "Nope", aisle: "Bogus" }])).toBe(1);
     expect(g.state().items.find((i) => i.name === "Zhoug")!.aisle).toBe("International");
     expect(g.unsorted()).toEqual([]);
+  });
+
+  it("keeps a typed name as typed, and files it where that product is sold", () => {
+    const g = list();
+    g.apply([
+      { id: "t1", type: "add", text: "diced tomatoes", item: "i1" },
+      { id: "t2", type: "add", text: "2 tomatoes", item: "i2" },
+    ]);
+    const items = g.state().items;
+    expect(items.find((i) => i.id === "i1")).toMatchObject({ name: "Diced tomatoes", aisle: "Canned Goods" });
+    expect(items.find((i) => i.id === "i2")).toMatchObject({ name: "Tomatoes", aisle: "Produce" });
+    // A recipe's "tomatoes, diced" is fresh tomatoes: it joins the typed tomatoes, not the canned ones.
+    expect(g.addLines(["1 tomato, diced"])).toMatchObject({ merged: 1, added: 0 });
+    expect(g.state().items.find((i) => i.id === "i2")!.amount).toBe("3");
+    g.apply([{ id: "e1", type: "edit", item: "i2", name: "Chopped tomatoes" }]);
+    expect(g.state().items.find((i) => i.id === "i2")!.name).toBe("Chopped tomatoes");
   });
 
   it("tracks which planned meals were added", () => {

@@ -204,6 +204,44 @@ export function parseLine(line: string): ParsedLine | undefined {
   return { name: cap(name), key: canonical(name), amount, notes, form };
 }
 
+/**
+ * A typed list item ("2 diced tomatoes", "1 can coconut milk", "Lunch meat"). The amount is read like a
+ * recipe line, but the name keeps the words the person typed: unlike a recipe's "2 tomatoes, diced",
+ * "diced tomatoes" on a list means the canned kind, so it stays "Diced tomatoes".
+ * With `amount: false` (a name typed on its own, as in the edit sheet) nothing is read as an amount,
+ * so "7up" stays "7up".
+ */
+export function parseTyped(text: string, opts: { amount?: boolean } = {}): ParsedLine | undefined {
+  const clean = text.replace(/^[\s•*·\-–]+/, "").replace(/\s+/g, " ").trim();
+  if (!clean) return undefined;
+  const withAmount = opts.amount !== false;
+  const parsed = withAmount ? parseLine(clean) : undefined;
+  let rest = clean;
+  if (withAmount) {
+    const q = QTY_RE.exec(rest);
+    if (q) {
+      rest = rest.slice(q[0].length);
+      const size = /^(\d+(?:\.\d+)?)[-\s]?(oz|ounce|g|gram|ml)\b\.?\s*/i.exec(rest);
+      if (size) rest = rest.slice(size[0].length);
+    }
+    const u = takeUnit(rest);
+    if (u.unit) rest = u.rest;
+    rest = rest.replace(/^of\s+/i, "").trim();
+  }
+  // Just an amount ("2 lb"): nothing better to name it with.
+  if (!normalize(rest)) return parsed;
+  let form = parsed?.form;
+  if (!form) {
+    for (const w of normalize(rest).split(" ")) {
+      if (w in FORMS) {
+        form = FORMS[w as keyof typeof FORMS];
+        break;
+      }
+    }
+  }
+  return { name: cap(rest), key: canonical(rest), amount: parsed?.amount, notes: parsed?.notes ?? [], form };
+}
+
 // ---------------------------------------------------------------------------------------------
 // Adding up and showing amounts
 
